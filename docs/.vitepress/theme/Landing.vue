@@ -16,6 +16,7 @@ const repository = "https://github.com/alanleite/quatilo";
         <div>
           <h1>Unlock human creativity <span>through autonomous software engineering.</span></h1>
           <p>Quatilo helps teams turn an idea into a working experiment. People decide what to build and what success looks like. AI agents implement the approved plan. Quatilo enforces the rules from approval to rollout.</p>
+          <small>Open source · Free · Apache-2.0</small>
         </div>
         <div class="cinema">
           <video controls playsinline preload="none" aria-label="Introducing Quatilo — Autonomous Software Engineering"
@@ -112,6 +113,33 @@ const repository = "https://github.com/alanleite/quatilo";
           <img class="phone" :src="withBase('/story/learned.webp')" alt="Acme Studio on mobile shows Maya’s Delivery date on product pages hypothesis in the Learned state.">
         </section>
       </article>
+      <section class="start" aria-labelledby="get-started">
+        <div class="start-heading">
+          <div class="doc-group-label">// Get started</div>
+          <h2 id="get-started">Open source. Free. Start small.</h2>
+        </div>
+        <div>
+          <h3>Open source and free</h3>
+          <p>Quatilo is licensed under Apache-2.0. Run it on your own machines without a paid plan or an account with us.</p>
+        </div>
+        <div>
+          <h3>One command to install</h3>
+          <pre tabindex="0" aria-label="Installation command"><code>curl -fsSL https://raw.githubusercontent.com/alanleite/quatilo/main/install.sh | sh</code></pre>
+          <small>Runs on macOS (Apple silicon) and Linux (x64 or arm64 with glibc). Needs Docker running, jq, the GitHub CLI, curl, tar and either sha256sum or shasum.</small>
+        </div>
+        <div>
+          <h3>Start with one flow</h3>
+          <p>Installing creates a workspace with a team of one: you. Run a simple flow on your own today, then add teammates, approval rules and plugins as you need them.</p>
+        </div>
+        <div>
+          <h3>Fits your stack</h3>
+          <p>Plugins connect Quatilo to the tools you already use for deployments, feature flags, experiments, metrics and alerts. You keep your infrastructure.</p>
+        </div>
+        <div class="start-links">
+          <a :href="withBase('/architecture/distribution.html#installing')">Installation guide →</a>
+          <a :href="`${repository}/blob/main/LICENSE`">Read the license ↗</a>
+        </div>
+      </section>
       <nav aria-label="Explore Quatilo">
         <h2>Explore Quatilo</h2>
         <a :href="withBase('/product/guarantees.html')">How approvals and rollouts work →</a>
@@ -163,7 +191,7 @@ section {
   gap: 6%;
 }
 section, nav { padding: clamp(40px, 5vw, 72px) 0; }
-article, article section, nav, .contribute, footer { border-top: 1px solid var(--vp-c-divider); }
+article, article section, .start, nav, .contribute, footer { border-top: 1px solid var(--vp-c-divider); }
 article { padding-top: 56px; }
 .intro { row-gap: 26px; padding-block: clamp(48px, 7vw, 104px); }
 .cinema { grid-row: span 2; text-align: center; }
@@ -229,6 +257,19 @@ article a img { margin-bottom: 10px; cursor: zoom-in; }
 .mockup, .launch { grid-template-columns: 2fr 3fr; }
 .learning { grid-template-columns: 2fr 1fr; }
 .phone { max-width: 320px; justify-self: center; }
+.start { align-items: start; row-gap: 36px; }
+.start-heading, .start-links { grid-column: 1 / -1; }
+.start-links { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+pre {
+  margin-top: 18px;
+  padding: 14px;
+  overflow-x: auto;
+  border-radius: 10px;
+  background: var(--vp-code-block-bg);
+  color: var(--vp-c-text-1);
+  font-size: .9rem;
+  user-select: all;
+}
 .contribute a { justify-self: center; }
 nav, p + a { display: grid; justify-items: start; gap: 12px; }
 p + a { margin-top: 16px; }
@@ -239,6 +280,7 @@ footer a:hover, footer a:focus-visible { color: var(--vp-c-brand-1); background:
   .landing { max-width: 600px; }
   article img { padding: 8px; }
   section, .mockup, .launch, .learning, .evidence, .decisions, .execution { grid-template-columns: 1fr; gap: 24px; }
+  .start > div { min-width: 0; }
   .evidence, .decisions, .execution { justify-items: center; }
   .evidence img, .decisions figure, .execution img:last-child { max-width: 340px; }
   .cinema { grid-row: auto; }
