@@ -710,5 +710,108 @@ state reported as success.
 The upgrade never drops or restores the database. Code rollback does not undo a
 committed migration, database writes or other effects. If the previous package
 cannot use the resulting history, the operator uses the retained dump and the
-reported installation state to plan recovery separately. Database hosts shared
-with other installations are outside this command's coordination.
+reported installation state to plan recovery separately, as
+[Restoring the previous installation](#restoring-the-previous-installation)
+describes. Database hosts shared with other installations are outside this
+command's coordination.
+
+## Restoring the previous installation
+
+An upgrade that succeeds stays in place even when a problem appears later:
+`quatilo upgrade` refuses an older release, and a CLI can be unable to read the
+settings a newer one writes. To return to the version that ran before the
+upgrade, with its data as it was then, capture the installation right before
+the upgrade and restore that capture. Everything written after the capture,
+including all the work done on the new version, is lost. The commands below are
+for an installation on Linux with systemd.
+
+Set the installation's data directory, a new backup folder outside it on a disk
+with room for a copy of the data and a database dump, and the credentials
+folder. With the [install script](#the-install-script)'s default root:
+
+```sh
+DATA="$HOME/quatilo/install"
+BACKUP="$HOME/quatilo-before-upgrade"
+CREDENTIALS="$HOME/quatilo/credentials"
+```
+
+### Before the upgrade
+
+Run these in the same shell, one at a time, and stop at the first error:
+
+```sh
+umask 077
+ID=$(jq -r .id "$DATA/state.json")
+UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+mkdir "$BACKUP"
+systemctl --user list-unit-files "quatilo-$ID-*" --no-legend > "$BACKUP/unit-files.txt"
+systemctl --user stop "quatilo-$ID-*"
+docker exec "quatilo-up-$ID" pg_dump -U quatilo -Fc quatilo > "$BACKUP/database.dump"
+test -s "$BACKUP/database.dump"
+tar -C "$(dirname "$DATA")" -cpf "$BACKUP/data.tar" "$(basename "$DATA")"
+tar -C "$UNITS" -cpf "$BACKUP/units.tar" $(cd "$UNITS" && ls -d quatilo-"$ID"-*)
+tar -C "$(dirname "$CREDENTIALS")" -cpf "$BACKUP/credentials.tar" "$(basename "$CREDENTIALS")"
+awk '$2 == "enabled" {print $1}' "$BACKUP/unit-files.txt" | xargs -r systemctl --user start
+```
+
+The services stay stopped while the dump and the copies are taken, so the
+three match. Stopping the Runner interrupts its active attempts; capture while
+it is idle. The data copy holds `versions/`, `current`, `installation.json`,
+`state.json` with the generated passwords, the Runner's configuration and
+earlier dumps; `unit-files.txt` records which of the installation's units start
+with the user manager. The last command starts only those again, so a unit an
+operator disabled, such as the Studio web app's, stays stopped. The upgrade
+drains a running Runner, so run it right after this, as
+[Upgrading a machine](#upgrading-a-machine) describes. Keep the backup folder
+until the new version is accepted.
+
+### Restoring
+
+Set the same three variables, then run, again one at a time:
+
+```sh
+umask 077
+ID=$(jq -r .id "$DATA/state.json")
+UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+FAILED="$DATA.failed-$(date +%Y%m%d%H%M%S)"
+systemctl --user stop "quatilo-$ID-*"
+systemctl --user disable $(cd "$UNITS" && ls -d quatilo-"$ID"-*)
+mv "$DATA" "$FAILED"
+mkdir "$FAILED/units"
+mv "$UNITS"/quatilo-"$ID"-* "$FAILED/units/"
+tar -C "$(dirname "$DATA")" -xpf "$BACKUP/data.tar"
+if [ -e "$FAILED/postgres-password" ] && [ ! -e "$DATA/postgres-password" ]; then cp -p "$FAILED/postgres-password" "$DATA/"; fi
+mv "$CREDENTIALS" "$FAILED/credentials"
+tar -C "$(dirname "$CREDENTIALS")" -xpf "$BACKUP/credentials.tar"
+tar -C "$UNITS" -xpf "$BACKUP/units.tar"
+systemctl --user daemon-reload
+docker exec "quatilo-up-$ID" dropdb -U quatilo --force quatilo
+docker exec -i "quatilo-up-$ID" pg_restore -U quatilo -d postgres --create --exit-on-error < "$BACKUP/database.dump"
+awk '$2 == "enabled" {print $1}' "$BACKUP/unit-files.txt" | xargs -r systemctl --user enable --now
+```
+
+Stopping the services interrupts the Runner's active attempts. The upgraded
+data directory, with the newer version's dump and its service definitions,
+stays in `$FAILED` for diagnosis. The PostgreSQL container keeps running on its
+volume throughout. An upgrade can recreate it to read the superuser's password
+from `postgres-password`; the container then mounts that file from the data
+directory, so the restore keeps the file, and the earlier version runs with
+either container. `pg_restore --create` recreates the database with its
+settings and grants as dumped. Database roles are outside the dump and keep the
+passwords in `state.json`. To keep what was written between the capture and the
+upgrade, restore the upgrade's own dump instead, the `database.dump` in a
+`backup-*` folder of `$FAILED` that the upgrade printed.
+
+Check the result:
+
+```sh
+readlink "$DATA/current"
+systemctl --user list-units --all "quatilo-$ID-*"
+curl -s -o /dev/null -w '%{http_code}\n' --retry 30 --retry-delay 2 --retry-connrefused "http://127.0.0.1:$(jq .port "$DATA/state.json")/catalog"
+```
+
+`current` names the earlier version's folder under `versions/`, the units
+enabled before the upgrade are active and the others inactive, and Studio's
+catalog answers `401`; the command retries for about a minute while Studio starts. When the restored CLI has `status` and `doctor`, run
+them with `--data "$DATA"`. Then sign in to Studio, or through the company's
+application, with an account that existed before the capture.
