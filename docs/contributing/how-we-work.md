@@ -92,7 +92,8 @@ In the new public repository, set the Actions variable `PUBLISH_RELEASES` to
 the provenance of the three public bundles and their index before running
 them. It installs the preceding release on Linux x64, chosen by
 `scripts/release-predecessor.ts`: the highest stable version below a version
-tag, otherwise the nearest published first-parent test build. It uses a
+tag, otherwise the nearest published release, test build or stable version, on
+the candidate's first-parent history. It uses a
 disposable database, user services and the preceding example
 workspace without its optional plugin registry. It creates a Studio
 account, then runs the installed release's `quatilo upgrade --from` the

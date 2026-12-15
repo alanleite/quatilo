@@ -6,15 +6,17 @@ import {
 /**
  * The published release a candidate's upgrade proof starts from: for a stable
  * version the highest published stable version below it, otherwise (and for a
- * test build) the nearest published `release-<commit>` on the candidate's
- * first-parent history, pre-release or not. Null only when `allowFirst` and no
- * other release is published.
+ * test build) the nearest published release on the candidate's first-parent
+ * history: a `release-<commit>` test build, pre-release or not, or a stable
+ * version whose tag points there (`stableCommits`, tag to commit). Null only when
+ * `allowFirst` and no other release is published.
  */
 export function releasePredecessor(
   candidate: string,
   history: readonly string[],
   pages: unknown,
   allowFirst = false,
+  stableCommits: Readonly<Record<string, string>> = {},
 ): string | null {
   const target = parseReleaseTag(candidate);
   if (!target) throw new Error(`invalid release tag ${candidate}`);
@@ -47,14 +49,18 @@ export function releasePredecessor(
       .toSorted((a, b) => compareStableVersions(b, a) ?? 0);
     if (lower.length) return lower[0];
   }
-  const predecessor = history
-    .slice(1)
-    .find((commit) => published.has(`release-${commit}`));
-  if (!predecessor)
-    throw new Error(
-      "no published release on the candidate's first-parent history",
-    );
-  return `release-${predecessor}`;
+  const stableAt = new Map<string, string>();
+  for (const tag of published.keys())
+    if (parseReleaseTag(tag)?.kind === "stable" && stableCommits[tag])
+      stableAt.set(stableCommits[tag], tag);
+  for (const commit of history.slice(1)) {
+    if (published.has(`release-${commit}`)) return `release-${commit}`;
+    const stable = stableAt.get(commit);
+    if (stable) return stable;
+  }
+  throw new Error(
+    "no published release on the candidate's first-parent history",
+  );
 }
 
 if (import.meta.main) {
@@ -70,11 +76,20 @@ if (import.meta.main) {
       "usage: bun scripts/release-predecessor.ts <candidate-tag> <candidate-commit> <release-listing> [--allow-first]",
     );
   const history = await Bun.$`git rev-list --first-parent ${commit}`.text();
+  const refs =
+    await Bun.$`git for-each-ref --format=${"%(refname:strip=2) %(*objectname) %(objectname)"} refs/tags`.text();
+  const stableCommits: Record<string, string> = {};
+  for (const line of refs.trim().split("\n")) {
+    const [tag, peeled, object] = line.split(" ");
+    if (parseReleaseTag(tag)?.kind === "stable")
+      stableCommits[tag] = peeled || object;
+  }
   const tag = releasePredecessor(
     candidate,
     history.trim().split("\n"),
     await Bun.file(listing).json(),
     flag === "--allow-first",
+    stableCommits,
   );
   if (!tag) console.log("- -");
   else {
