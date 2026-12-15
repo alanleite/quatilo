@@ -91,6 +91,7 @@ for arg do
   printf '|%s' "\${arg##*/quatilo-install.????????/}" >>"$FIXTURE/events"
 done
 printf '\\n' >>"$FIXTURE/events"
+[ "$4" = --bundle ] && [ "$(cat "$5")" = "offline evidence" ] || exit 1
 [ "$GH_FAIL" != "\${3##*/}" ]
 `;
 
@@ -248,7 +249,7 @@ async function run(
 const policy = (tag: string) => {
   const { commit } = release(tag);
   const ref = tag.startsWith("v") ? `refs/tags/${tag}` : "refs/heads/main";
-  return `|--bundle|release.evidence|--hostname|github.com|--repo|${repository}|--signer-workflow|${repository}/.github/workflows/release.yml|--source-ref|${ref}|--source-digest|${commit}|--signer-digest|${commit}|--deny-self-hosted-runners`;
+  return `|--bundle|release-evidence.jsonl|--hostname|github.com|--repo|${repository}|--signer-workflow|${repository}/.github/workflows/release.yml|--source-ref|${ref}|--source-digest|${commit}|--signer-digest|${commit}|--deny-self-hosted-runners`;
 };
 
 scenario(
