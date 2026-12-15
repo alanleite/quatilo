@@ -38,6 +38,47 @@ test("a test build starts from the nearest published first-parent release, pre-r
   ).toBe(`release-${older}`);
 });
 
+test("a test build starts from a published stable version on its first-parent history", () => {
+  expect(
+    releasePredecessor(
+      candidate,
+      history,
+      [
+        [
+          stable("v0.1.0"),
+          stable("v0.2.0", { prerelease: true }),
+          stable(`runtime-sources-${gap}`),
+        ],
+      ],
+      true,
+      { "v0.1.0": older, "v0.2.0": gap },
+    ),
+  ).toBe("v0.1.0");
+  expect(
+    releasePredecessor(
+      candidate,
+      history,
+      [[stable("v0.1.0"), release(previous)]],
+      false,
+      { "v0.1.0": older },
+    ),
+  ).toBe(`release-${previous}`);
+  expect(
+    releasePredecessor(
+      candidate,
+      history,
+      [[stable("v0.1.0"), release(older)]],
+      false,
+      { "v0.1.0": previous },
+    ),
+  ).toBe("v0.1.0");
+  expect(() =>
+    releasePredecessor(candidate, history, [[stable("v0.1.0")]], false, {
+      "v0.1.0": unrelated,
+    }),
+  ).toThrow("first-parent history");
+});
+
 test("a stable version starts from the highest published stable version below it", () => {
   const listing = [
     [
