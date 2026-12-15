@@ -1,8 +1,13 @@
 <script setup>
-import { withBase } from "vitepress";
+import { useData, withBase } from "vitepress";
+import { onMounted, ref } from "vue";
 import VPSocialLink from "vitepress/dist/client/theme-default/components/VPSocialLink.vue";
 
 const repository = "https://github.com/alanleite/quatilo";
+const { isDark } = useData();
+const mounted = ref(false);
+onMounted(() => { mounted.value = true; });
+const capture = name => withBase(`/story/${mounted.value && isDark.value ? "dark/" : ""}${name}.webp`);
 </script>
 
 <template>
@@ -32,9 +37,9 @@ const repository = "https://github.com/alanleite/quatilo";
         <p>“Ships in 1–3 business days” leaves shoppers asking support a simple question: <strong>When will my order arrive?</strong> Maya suggests showing a delivery date instead.</p>
         <p>An AI agent proposes a five-second test. Maya and Leo find that 31 of 40 shoppers remember the date. But would more people actually add the shoes to their cart?</p>
         <div class="evidence">
-          <img :src="withBase('/story/problem.webp')" alt="Maya records why shoppers ask support about arrival before buying.">
-          <img :src="withBase('/story/target.webp')" alt="Maya sets a target: raise the add-to-cart rate by at least one percentage point.">
-          <img :src="withBase('/story/test.webp')" alt="Maya and Leo report that 27 shoppers said they would add the shoes without asking support.">
+          <img :src="capture('problem')" alt="Maya records why shoppers ask support about arrival before buying.">
+          <img :src="capture('target')" alt="Maya sets a target: raise the add-to-cart rate by at least one percentage point.">
+          <img :src="capture('test')" alt="Maya and Leo report that 27 shoppers said they would add the shoes without asking support.">
         </div>
         <section class="mockup">
           <div>
@@ -44,8 +49,8 @@ const repository = "https://github.com/alanleite/quatilo";
             <p>Leo pins his comments to the preview and requests changes. The agent writes version 2.</p>
           </div>
           <figure>
-            <a :href="withBase('/story/mockup.webp')" target="_blank" rel="noopener">
-              <img :src="withBase('/story/mockup.webp')" alt="Version 1 of the Trail Runner page. Leo marks the delivery date and Add to cart, and asks that the button stay visible at 375 pixels.">
+            <a :href="capture('mockup')" target="_blank" rel="noopener">
+              <img :src="capture('mockup')" alt="Version 1 of the Trail Runner page. Leo marks the delivery date and Add to cart, and asks that the button stay visible at 375 pixels.">
               Enlarge the commented preview ↗
             </a>
           </figure>
@@ -55,15 +60,15 @@ const repository = "https://github.com/alanleite/quatilo";
           <p>Maya’s first approval belongs to version 1. With the date and cut-off now on one line, Maya and Leo both approve version 2. Only then can the agent start the implementation plan.</p>
           <div class="decisions">
             <figure>
-              <img :src="withBase('/story/waiting.webp')" alt="One of two approvals. Product has approved and engineering is still pending.">
+              <img :src="capture('waiting')" alt="One of two approvals. Product has approved and engineering is still pending.">
               <figcaption>Version 1 · Waiting for engineering</figcaption>
             </figure>
             <figure>
-              <img :src="withBase('/story/revision.webp')" alt="The revised preview reads “Arrives Thursday · order within 3 h 12 min” above Add to cart.">
+              <img :src="capture('revision')" alt="The revised preview reads “Arrives Thursday · order within 3 h 12 min” above Add to cart.">
               <figcaption>Version 2 · Revised preview</figcaption>
             </figure>
             <figure>
-              <img :src="withBase('/story/approved.webp')" alt="Maya and Leo have approved. Two of two approvals satisfy the rule.">
+              <img :src="capture('approved')" alt="Maya and Leo have approved. Two of two approvals satisfy the rule.">
               <figcaption>Version 2 · Ready for planning</figcaption>
             </figure>
           </div>
@@ -72,8 +77,8 @@ const repository = "https://github.com/alanleite/quatilo";
           <h3>Passing the tests doesn’t approve a merge.</h3>
           <p>Sam reviews and approves the plan: build the delivery estimate API, put the date behind a feature flag and check the layout at 375 pixels. Agents implement the change and run the checks. Quatilo waits for code review before merging both pull requests.</p>
           <div class="execution">
-            <img :src="withBase('/story/review.webp')" alt="Implementation and validation are done. The merge waits for approval on GitHub.">
-            <img :src="withBase('/story/merged.webp')" alt="After review, the API and web pull requests are both merged.">
+            <img :src="capture('review')" alt="Implementation and validation are done. The merge waits for approval on GitHub.">
+            <img :src="capture('merged')" alt="After review, the API and web pull requests are both merged.">
           </div>
           <a :href="withBase('/product/workspace.html')">Explore the workspace →</a>
         </section>
@@ -84,8 +89,8 @@ const repository = "https://github.com/alanleite/quatilo";
             <p>The red dashed lines mark the limits: <strong>0.5% for page errors in either group and 2% for errors across the API.</strong> Page errors rise briefly in group B, but neither limit is crossed.</p>
           </div>
           <picture>
-            <source media="(max-width: 600px)" :srcset="withBase('/story/guardrails-mobile.webp')">
-            <img :src="withBase('/story/guardrails.webp')" alt="Over the shaded two-hour window, both page error curves stay below 0.5% and the API error curve stays below 2%. The last readings are 0.21% for A, 0.22% for B and 0.58% for the API.">
+            <source media="(max-width: 600px)" :srcset="capture('guardrails-mobile')">
+            <img :src="capture('guardrails')" alt="Over the shaded two-hour window, both page error curves stay below 0.5% and the API error curve stays below 2%. The last readings are 0.21% for A, 0.22% for B and 0.58% for the API.">
           </picture>
         </section>
         <section class="launch">
@@ -96,20 +101,20 @@ const repository = "https://github.com/alanleite/quatilo";
             <p><strong>Sam chooses to show the date to everyone.</strong></p>
           </div>
           <picture>
-            <source media="(max-width: 600px)" :srcset="withBase('/story/comparison-mobile.webp')">
-            <img :src="withBase('/story/comparison.webp')" alt="Add-to-cart rates from 1:08 to 3:08 PM: A, 8.1% across 19,240 samples; B, 9.4% across 19,180. The highlighted part of B’s bar shows the 1.3 percentage point difference. The decision is pending.">
+            <source media="(max-width: 600px)" :srcset="capture('comparison-mobile')">
+            <img :src="capture('comparison')" alt="Add-to-cart rates over two hours: A, 8.1% across 19,240 samples; B, 9.4% across 19,180. The highlighted part of B’s bar shows the 1.3 percentage point difference. The decision is pending.">
           </picture>
         </section>
         <section class="learning">
           <div>
             <h3>What did the team learn?</h3>
             <p>Maya records the result and reviews the agent’s interpretation. The evidence supports showing a date for <strong>in-stock products</strong>. A question for the next experiment: would a date help in the cart or at checkout too?</p>
-            <a :href="withBase('/story/reading.webp')" target="_blank" rel="noopener">
-              <img :src="withBase('/story/reading.webp')" alt="The outcome is confirmed for in-stock products. The team also considers testing dates for marketplace sellers who share carrier data.">
+            <a :href="capture('reading')" target="_blank" rel="noopener">
+              <img :src="capture('reading')" alt="The outcome is confirmed for in-stock products. The team also considers testing dates for marketplace sellers who share carrier data.">
               Enlarge the findings ↗
             </a>
           </div>
-          <img class="phone" :src="withBase('/story/learned.webp')" alt="Acme Studio on mobile shows Maya’s Delivery date on product pages hypothesis in the Learned state.">
+          <img class="phone" :src="capture('learned')" alt="Acme Studio on mobile shows Maya’s Delivery date on product pages hypothesis in the Learned state.">
         </section>
       </article>
       <nav aria-label="Explore Quatilo">
