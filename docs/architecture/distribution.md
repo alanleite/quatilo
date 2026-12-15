@@ -341,13 +341,22 @@ to the `commit` in `release.json` and `REF` to the ref the release was built
 from: `refs/tags/vX.Y.Z` for a stable version and `refs/heads/main` for a
 `release-<commit>` build.
 
+GitHub CLI needs a `.jsonl` filename for the verification bundle. Verify a
+temporary copy of `release.evidence`:
+
 ```sh
-for file in release.json "$ARCHIVE"; do
-  gh attestation verify "$file" --repo "$REPO" --bundle release.evidence \
-    --signer-workflow "$REPO/.github/workflows/release.yml" \
-    --source-ref "$REF" --source-digest "$COMMIT" \
-    --signer-digest "$COMMIT" --deny-self-hosted-runners || exit 1
-done
+(
+  evidence_dir=$(mktemp -d) || exit 1
+  trap 'rm -rf "$evidence_dir"' EXIT
+  cp release.evidence "$evidence_dir/release-evidence.jsonl" || exit 1
+  for file in release.json "$ARCHIVE"; do
+    gh attestation verify "$file" --repo "$REPO" \
+      --bundle "$evidence_dir/release-evidence.jsonl" \
+      --signer-workflow "$REPO/.github/workflows/release.yml" \
+      --source-ref "$REF" --source-digest "$COMMIT" \
+      --signer-digest "$COMMIT" --deny-self-hosted-runners || exit 1
+  done
+) || exit 1
 shasum -a 256 "$ARCHIVE" # or: sha256sum "$ARCHIVE"
 ```
 

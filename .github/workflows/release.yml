@@ -150,8 +150,10 @@ jobs:
             [[ "$existing" =~ ^[0-9]+$ ]]
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$existing" > "$evidence"
           fi
+          verification_bundle="$RUNNER_TEMP/release-evidence.jsonl"
+          cp "$evidence" "$verification_bundle"
           for artifact in "$linux/release.json" "$mac/quatilo-darwin-arm64.tar.gz" "$linux/quatilo-linux-x64.tar.gz" "$arm/quatilo-linux-arm64.tar.gz"; do
-            gh attestation verify "$artifact" --bundle "$evidence" --repo "$GITHUB_REPOSITORY" \
+            gh attestation verify "$artifact" --bundle "$verification_bundle" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \
               --signer-digest "$GITHUB_SHA" --deny-self-hosted-runners
@@ -184,8 +186,10 @@ jobs:
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir previous/bundle --pattern release.json --pattern quatilo-linux-x64.tar.gz
             if [[ "$PRIVATE_RELEASE" == "false" ]]; then
               gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir previous/bundle --pattern release.evidence
+              verification_bundle="$RUNNER_TEMP/preceding-release-evidence.jsonl"
+              cp previous/bundle/release.evidence "$verification_bundle"
               for artifact in release.json quatilo-linux-x64.tar.gz; do
-                gh attestation verify "previous/bundle/$artifact" --bundle previous/bundle/release.evidence \
+                gh attestation verify "previous/bundle/$artifact" --bundle "$verification_bundle" \
                   --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
                   --source-ref "$ref" --source-digest "$previous_commit" \
                   --signer-digest "$previous_commit" --deny-self-hosted-runners

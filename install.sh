@@ -121,7 +121,7 @@ download_asset() {
 }
 
 verify_attestation() {
-  gh attestation verify "$tmp/$1" --bundle "$tmp/release.evidence" \
+  gh attestation verify "$tmp/$1" --bundle "$tmp/release-evidence.jsonl" \
     --hostname github.com --repo "$repo" --signer-workflow "$repo/.github/workflows/release.yml" \
     --source-ref "$ref" --source-digest "$commit" --signer-digest "$commit" \
     --deny-self-hosted-runners ||
@@ -217,6 +217,8 @@ main() {
   archive=quatilo-$platform.tar.gz
   find_release
   download_asset release.evidence 8388608
+  cp "$tmp/release.evidence" "$tmp/release-evidence.jsonl" ||
+    fail "Could not prepare release.evidence for verification."
   download_asset release.json 1048576
   read_commit
   verify_attestation release.json
