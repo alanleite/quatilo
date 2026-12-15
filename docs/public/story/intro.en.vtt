@@ -1,0 +1,70 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.923
+With AI, it’s never been easier to ship software.
+
+00:00:03.923 --> 00:00:05.467
+But the freedom to build on our own
+
+00:00:05.467 --> 00:00:08.126
+shouldn’t come at the expense of our collective intelligence,
+
+00:00:08.126 --> 00:00:12.136
+our creativity, or our ability to challenge each other’s ideas.
+
+00:00:12.136 --> 00:00:14.519
+That’s why we started building Quatilo.
+
+00:00:14.519 --> 00:00:17.465
+We believe in spec-driven development. AI agents
+
+00:00:17.465 --> 00:00:19.690
+work with people to write the specs.
+
+00:00:19.690 --> 00:00:23.629
+Each company defines its own workflows and governance rules. Plugins
+
+00:00:23.629 --> 00:00:27.853
+connect Quatilo to the tools and infrastructure the company already uses.
+
+00:00:27.853 --> 00:00:31.159
+We want to run more experiments and learn faster.
+
+00:00:31.159 --> 00:00:33.943
+So every change starts with a hypothesis, a
+
+00:00:33.943 --> 00:00:36.221
+set of metrics, and a rollout plan.
+
+00:00:36.221 --> 00:00:40.078
+Quatilo automates deployment, uses feature flags to control who
+
+00:00:40.078 --> 00:00:43.092
+sees the change, and monitors the results. If the
+
+00:00:43.092 --> 00:00:46.286
+change crosses a safety threshold, Quatilo stops the
+
+00:00:46.286 --> 00:00:50.385
+rollout automatically. People still decide whether to move forward.
+
+00:00:50.385 --> 00:00:53.555
+We also believe in harness-first engineering.
+
+00:00:53.555 --> 00:00:57.098
+Engineers build the environment that lets agents work autonomously,
+
+00:00:57.098 --> 00:01:01.045
+in isolation and in parallel, across multiple servers.
+
+00:01:01.045 --> 00:01:05.959
+But asking AI to follow a process is different from making sure it does.
+
+00:01:05.959 --> 00:01:08.622
+That’s why, in Quatilo, execution is
+
+00:01:08.622 --> 00:01:11.789
+agentic and orchestration is deterministic.
+
+00:01:11.789 --> 00:01:17.688
+Unlock human creativity through autonomous software engineering.

@@ -1,10 +1,8 @@
 <script setup>
 import { withBase } from "vitepress";
-import { ref } from "vue";
 import VPSocialLink from "vitepress/dist/client/theme-default/components/VPSocialLink.vue";
 
 const repository = "https://github.com/alanleite/quatilo";
-const playing = ref(false);
 </script>
 
 <template>
@@ -20,18 +18,10 @@ const playing = ref(false);
           <p>Quatilo helps teams turn an idea into a working experiment. People decide what to build and what success looks like. AI agents implement the approved plan. Quatilo enforces the rules from approval to rollout.</p>
         </div>
         <div class="cinema">
-          <iframe v-if="playing" title="Introducing Quatilo — Autonomous Software Engineering"
-            src="https://www.youtube-nocookie.com/embed/w64hY_gOraM?autoplay=1&amp;playsinline=1&amp;hl=en&amp;cc_lang_pref=en"
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            referrerpolicy="strict-origin-when-cross-origin" allowfullscreen
-            @vue:mounted="node => node.el.focus()" />
-          <button v-else type="button" aria-label="Play Introducing Quatilo on YouTube" @click="playing = true">
-            <img :src="withBase('/story/poster.jpg')" alt="">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <circle cx="32" cy="32" r="31" fill="#1d4ed8" stroke="white" />
-              <path d="M25 19 46 32 25 45Z" fill="white" />
-            </svg>
-          </button>
+          <video controls playsinline preload="none" aria-label="Introducing Quatilo — Autonomous Software Engineering"
+            :poster="withBase('/story/poster.jpg')" :src="withBase('/story/intro.mp4')">
+            <track kind="captions" label="English" srclang="en" :src="withBase('/story/intro.en.vtt')" default>
+          </video>
           <small>1:18 · AI-generated narration. <a href="https://youtu.be/w64hY_gOraM">Watch on YouTube ↗</a></small>
         </div>
         <a class="follow" href="#example">Follow an example ↓</a>
@@ -177,18 +167,17 @@ article, article section, nav, .contribute, footer { border-top: 1px solid var(-
 article { padding-top: 56px; }
 .intro { row-gap: 26px; padding-block: clamp(48px, 7vw, 104px); }
 .cinema { grid-row: span 2; text-align: center; }
-.cinema button, .cinema iframe {
-  display: block;
+.cinema video {
   width: 100%;
   aspect-ratio: 16/9;
+  object-fit: contain;
   border-radius: 12px;
   background: #13161b;
-  border: 0;
 }
-.cinema button { position: relative; overflow: hidden; }
-.cinema button img { width: 100%; }
-.cinema svg { position: absolute; inset: 0; margin: auto; width: clamp(48px, 5vw, 68px); }
-.cinema button:hover circle { fill: #2563eb; }
+.cinema video:fullscreen { border-radius: 0; }
+@media (max-width: 600px) {
+  .cinema video:not(:fullscreen)::cue { font-size: 14px; }
+}
 small { display: block; margin-top: 12px; }
 small a { display: inline-block; margin-left: 6px; font-size: inherit; }
 .follow {
