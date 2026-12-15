@@ -1,0 +1,94 @@
+# The third stage of the bet cycle: a thin spec that freezes the metric and
+# its thresholds, approved by product and engineering, then a proportional
+# plan approved by engineering. It starts only where the bet flow finished;
+# a person starts it when the recorded decision is to build.
+version: 1
+id: change
+name: Change
+requires: [bet]
+steps:
+  - id: spec
+    name: Write the thin spec
+    rollout: true
+    skills:
+      start: write-spec
+      revision: revise-spec
+    fields:
+      - name: what-changes
+        component: textarea
+        props: { label: What changes for people }
+        readOnly: true
+        required: true
+      - name: primary-metric
+        component: textarea
+        props:
+          label: "Primary metric, and the value that confirms the hypothesis"
+        readOnly: true
+        required: true
+      - name: guardrails
+        component: textarea
+        props: { label: Guardrails }
+        readOnly: true
+        required: true
+      - name: rollback-threshold
+        component: textarea
+        props: { label: Rollback threshold }
+        readOnly: true
+        required: true
+      - name: observation-window
+        component: text
+        props: { label: Observation window }
+        readOnly: true
+        required: true
+      - name: acceptance-examples
+        component: textarea
+        props: { label: Acceptance examples (MUST and MUST NOT) }
+        readOnly: true
+        required: true
+      - name: non-goals
+        component: textarea
+        props: { label: Non-goals }
+        readOnly: true
+        required: true
+      - name: irreversible-effects
+        component: textarea
+        props:
+          label: "Irreversible effects, and who acts if they go wrong"
+        readOnly: true
+        required: true
+      - name: experiment
+        component: textarea
+        props: { label: Experiment }
+        readOnly: true
+        required: true
+      - name: mockup
+        component: mockup
+        props: { label: Proposed interface }
+        readOnly: true
+    rule:
+      minPeople: 1
+      roles: [product, engineering]
+  - id: plan
+    name: Plan the implementation
+    skills:
+      start: write-plan
+      revision: revise-plan
+    fields:
+      - name: approach
+        component: textarea
+        props: { label: Approach }
+        readOnly: true
+        required: true
+      - name: services
+        component: textarea
+        props: { label: Services it touches }
+        readOnly: true
+        required: true
+      - name: risk-flags
+        component: textarea
+        props: { label: Risk flags }
+        readOnly: true
+        required: true
+    rule:
+      minPeople: 1
+      roles: [engineering]

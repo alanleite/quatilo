@@ -1,0 +1,27 @@
+version: 1
+plugins:
+  - capability: deploy
+    package: "@quatilo/deploy-plugin"
+    version: 1
+    variables: [DEPLOY_STATE_DIR]
+    timeoutMs: 5000
+  - capability: flags
+    package: "@quatilo/orchestrator-plugin-flags"
+    version: 1
+    variables: [QUATILO_FLAGS_STATE]
+    timeoutMs: 5000
+  - capability: experiments
+    package: experiment-disk
+    version: 1
+    variables: [EXPERIMENTS_DIRECTORY]
+    timeoutMs: 5000
+  - capability: metrics
+    package: metrics-disk
+    version: 1
+    variables: [METRICS_SCENARIO_FILE]
+    timeoutMs: 5000
+  - capability: alerts
+    package: alerts-disk-plugin
+    version: 1
+    variables: [ALERTS_PATH, ALERTS_TIME]
+    timeoutMs: 5000

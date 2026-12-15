@@ -1,0 +1,1889 @@
+openapi: 3.1.0
+info:
+  title: Studio API
+  version: 0.0.0
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+  description: >-
+    The HTTP API of Quatilo's Studio, as the Studio of the same release serves
+    it. Every client uses it, the Studio web app included. Studio listens on
+    127.0.0.1 and sends no CORS headers, so a browser app reaches it through a
+    proxy on the app's own origin; "Build your own app" in the documentation
+    explains how. Every operation except signing in needs a token from
+    `POST /sessions` as `Authorization: Bearer <token>`. Every refusal answers
+    the error envelope `{ "error": { "code", "message", "problems"? } }`,
+    `problems` only where there are several. No answer holds a content hash:
+    versions are named by step and number, version files by path, library
+    files by an opaque ID. Paths are as served; only the artifact list and
+    its stream are under `/v1`.
+servers:
+  - url: http://127.0.0.1:4310
+    description: >-
+      Studio's default address; it listens on loopback only. The Studio web
+      app passes `/api/*` on its own origin, such as
+      http://127.0.0.1:4320/api, to this address.
+security:
+  - bearerAuth: []
+tags:
+  - name: Sessions
+  - name: Workspace
+  - name: Artifacts
+  - name: Files
+  - name: Executions and launches
+  - name: Steps
+  - name: Streams
+paths:
+  /sessions:
+    post:
+      tags: [Sessions]
+      operationId: signIn
+      summary: Sign in
+      description: >-
+        Checks the username and password and gives a token that expires seven
+        days later. A wrong username or password answers 401
+        `unauthenticated`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: { type: string, minLength: 1, maxLength: 64 }
+                password: { type: string, minLength: 1, maxLength: 1024 }
+      responses:
+        "201":
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Defect" }
+    delete:
+      tags: [Sessions]
+      operationId: signOut
+      summary: Sign out
+      description: Ends the bearer token. Its open streams close.
+      responses:
+        "204": { description: Signed out. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Defect" }
+  /catalog:
+    get:
+      tags: [Workspace]
+      operationId: readCatalog
+      summary: Read the catalog
+      description: The components a version's fields may use now.
+      responses:
+        "200":
+          description: The catalog.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Catalog" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flows:
+    get:
+      tags: [Workspace]
+      operationId: readFlows
+      summary: Read the flows
+      description: >-
+        Every valid flow of the workspace, sorted by id, and each refused flow
+        file with its problems.
+      responses:
+        "200":
+          description: The flows.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Flows" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs:
+    post:
+      tags: [Artifacts]
+      operationId: startFlowRun
+      summary: Start a flow run
+      description: >-
+        Starts a flow on a new artifact, or on the artifact named. Refused, in
+        this order, with `artifact-archived`, `flow-run-going` while the
+        artifact has a flow run going, `flow-already-ran` when this flow ran
+        on it, and `requirements-unmet` (its `problems` are the missing flow
+        ids) when the flow requires others and no artifact is named or a
+        required flow has not finished on it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [flow]
+              properties:
+                flow: { type: string, minLength: 1 }
+                artifact: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [artifact, flowRun]
+                properties:
+                  artifact: { type: string, format: uuid }
+                  flowRun: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /v1/artifacts:
+    get:
+      tags: [Artifacts]
+      operationId: listArtifacts
+      summary: List artifacts
+      description: >-
+        A bounded page of artifact summaries, newest first, then by ID. Only a
+        null `nextCursor` means the end; a page may hold fewer than `limit`
+        artifacts, even none, and still give a cursor. Filters combine. An
+        unknown flow or step gives an empty list. A repeated, malformed or
+        mismatched parameter or cursor answers 400. A list can change between
+        pages: a client may see an artifact twice or miss one, and reads again
+        when it needs a current view.
+      parameters:
+        - name: archive
+          in: query
+          schema: { type: string, enum: [active, archived, all], default: active }
+        - name: flow
+          in: query
+          description: The flow of the artifact's current or latest flow run.
+          schema: { type: string }
+        - name: step
+          in: query
+          description: That flow run's current step; only with `flow`.
+          schema: { type: string }
+        - name: needsMe
+          in: query
+          description: >-
+            Only artifacts where the caller can react, must fill a required
+            input before reacting, or holds a restart role of a stopped
+            execution or a pending launch request.
+          schema: { type: string, enum: ["true", "false"], default: "false" }
+        - name: executionStopped
+          in: query
+          description: Only artifacts with an unresolved stopped execution.
+          schema: { type: string, enum: ["true", "false"], default: "false" }
+        - name: updatedSince
+          in: query
+          description: Only artifacts changed at or after this UTC instant.
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          description: The `nextCursor` of the previous page, with the same filters.
+          schema: { type: string }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ArtifactPage" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Defect" }
+  /v1/artifacts/updates:
+    get:
+      tags: [Streams]
+      operationId: followArtifactList
+      summary: Follow the artifact collection
+      description: >-
+        Server-sent events, with no query parameter. `event: ready` with empty
+        data once the stream holds the collection's revision; then
+        `event: changed` with empty data after changes, coalesced, and a
+        comment line about every 15 seconds while nothing changes. A signal
+        carries no content: the client reads its list again. Open the stream
+        and wait for `ready` before reading; read again when a signal arrives
+        during a read and after reconnecting. The stream closes when its token
+        expires or is revoked.
+      responses:
+        "200": { $ref: "#/components/responses/EventStream" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts:
+    get:
+      tags: [Artifacts]
+      operationId: readArtifacts
+      summary: Read every artifact
+      description: >-
+        Every artifact that is not archived, or only the archived ones, each
+        with its flow runs; unbounded. Prefer the versioned list.
+      parameters:
+        - name: archived
+          in: query
+          description: Given once; any other value or a repeated one answers 400.
+          schema: { type: string, enum: ["true", "false"], default: "false" }
+      responses:
+        "200":
+          description: The artifacts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [artifacts]
+                properties:
+                  artifacts:
+                    type: array
+                    items: { $ref: "#/components/schemas/Artifact" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    get:
+      tags: [Artifacts]
+      operationId: readArtifact
+      summary: Read an artifact
+      description: >-
+        One artifact, archived or not, with its flow runs, the flows that can
+        start on it now, its execution runs and its launches.
+      responses:
+        "200":
+          description: The artifact.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ArtifactDetail" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/title:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    put:
+      tags: [Artifacts]
+      operationId: renameArtifact
+      summary: Rename an artifact
+      description: >-
+        Records a person's title, not blank; later versions never overwrite
+        it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title]
+              properties:
+                title: { type: string, description: Not whitespace only. }
+      responses:
+        "204": { description: Renamed. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/archive:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    post:
+      tags: [Artifacts]
+      operationId: archiveArtifact
+      summary: Archive an artifact
+      description: >-
+        No body, `null` or `{}`. Refused with `artifact-archived` when it is
+        archived, then `artifact-busy` while work on it is admitted or
+        running.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Empty" }
+      responses:
+        "204": { description: Archived. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/unarchive:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    post:
+      tags: [Artifacts]
+      operationId: unarchiveArtifact
+      summary: Bring an archived artifact back
+      description: No body, `null` or `{}`. Refused with `artifact-not-archived`.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Empty" }
+      responses:
+        "204": { description: Brought back. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/updates:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    get:
+      tags: [Streams]
+      operationId: followArtifact
+      summary: Follow an artifact
+      description: >-
+        Server-sent events: a `: connected` comment, then `event: changed`
+        with empty data after each change to the artifact, its steps or its
+        library, and a comment line about every 15 seconds while nothing
+        changes. A signal carries no content: the client reads the artifact or
+        step again. The stream closes when its token expires or is revoked.
+      responses:
+        "200": { $ref: "#/components/responses/EventStream" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/events:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    get:
+      tags: [Artifacts]
+      operationId: readArtifactEvents
+      summary: Read an artifact's activity
+      description: >-
+        The artifact's activity history in order, and the position of its last
+        event, `"0"` when there is none, to resume the stream from.
+      responses:
+        "200":
+          description: The activity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events, position]
+                properties:
+                  events:
+                    type: array
+                    items: { $ref: "#/components/schemas/ArtifactEvent" }
+                  position: { $ref: "#/components/schemas/Position" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/events/stream:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    get:
+      tags: [Streams]
+      operationId: followArtifactEvents
+      summary: Follow an artifact's activity
+      description: >-
+        Server-sent events: a `: connected` comment, then each event strictly
+        after `after`, as `id: <position>` and `data: <the event as JSON>`,
+        checked for new ones every second. Keep the last position applied,
+        reconnect with it and ignore an event at or before it. The stream
+        closes when its token expires or is revoked.
+      parameters:
+        - name: after
+          in: query
+          required: true
+          description: >-
+            A position, `"0"` for the start, given once; at most 16 digits and
+            at most 9007199254740991.
+          schema:
+            type: string
+            pattern: "^(0|[1-9][0-9]*)$"
+            maxLength: 16
+      responses:
+        "200": { $ref: "#/components/responses/EventStream" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/files:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+    get:
+      tags: [Files]
+      operationId: readLibrary
+      summary: Read an artifact's library
+      responses:
+        "200":
+          description: The library.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Library" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+    post:
+      tags: [Files]
+      operationId: attachFile
+      summary: Attach a file
+      description: >-
+        Studio checks the token and the artifact before it reads the body. The
+        whole request holds at most 10,100,000 bytes and the file at most
+        10,000,000. Studio validates the bytes, not the declared type: PNG,
+        JPEG, PDF, or UTF-8 text (`.json` must parse; `.md` is Markdown); it
+        refuses `fields.json`, `.html`, `.htm` and `.svg`. The name is a
+        nonempty base name of at most 255 UTF-8 bytes, with no slash,
+        backslash or control character, and not `.` or `..`. A library holds
+        at most 20 considered files and 100,000,000 bytes in all. The same
+        bytes give back the existing file, considered. Repeating a request
+        with the same `operationId` returns its first outcome; reusing it for
+        something else answers `operation-conflict`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, operationId, file]
+              properties:
+                name: { type: string }
+                operationId: { type: string, minLength: 1, maxLength: 255 }
+                file: { type: string, contentMediaType: application/octet-stream }
+      responses:
+        "201":
+          description: Attached and considered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileState" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/files/{file}:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+      - $ref: "#/components/parameters/file"
+    get:
+      tags: [Files]
+      operationId: downloadFile
+      summary: Download a library file
+      description: >-
+        The file's bytes, with its validated media type, `Content-Disposition:
+        attachment` with its name and `X-Content-Type-Options: nosniff`.
+      responses:
+        "200":
+          description: The file.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+            X-Content-Type-Options:
+              schema: { type: string, const: nosniff }
+          content:
+            image/png: { schema: { type: string, contentMediaType: application/octet-stream } }
+            image/jpeg: { schema: { type: string, contentMediaType: application/octet-stream } }
+            application/pdf: { schema: { type: string, contentMediaType: application/octet-stream } }
+            application/json: { schema: { $ref: "#/components/schemas/Json" } }
+            text/markdown: { schema: { type: string, contentMediaType: application/octet-stream } }
+            text/plain: { schema: { type: string, contentMediaType: application/octet-stream } }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/files/{file}/consideration:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+      - $ref: "#/components/parameters/file"
+    put:
+      tags: [Files]
+      operationId: considerFile
+      summary: Consider or disregard a library file
+      description: >-
+        A change to the selection advances its revision, and the open step's
+        earlier reactions stop counting; setting the state it already has
+        changes nothing. `operationId` works as for an attachment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [considered, operationId]
+              properties:
+                considered: { type: boolean }
+                operationId: { type: string, minLength: 1, maxLength: 255 }
+      responses:
+        "200":
+          description: The file's state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileState" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/execution-runs/{executionRun}/restart:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+      - $ref: "#/components/parameters/executionRun"
+    post:
+      tags: [Executions and launches]
+      operationId: restartExecutionRun
+      summary: Run an execution again
+      description: >-
+        Records a request to run a finished or cancelled execution run again,
+        from scratch, with an optional note, when the caller holds one of the
+        roles its execution names under `restart`; the Orchestrator starts the
+        new run. Refused with `not-found`, then `restart-mode-unavailable`
+        (continuing is not available yet), then `execution-run-going`, then
+        `role-required`; `workspace-invalid` when the teams cannot be read.
+        The artifact's `executionRuns` say beforehand whether it would be
+        accepted. No body or `null` is the same as `{}`.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: [object, "null"]
+              additionalProperties: false
+              properties:
+                mode:
+                  type: string
+                  enum: [from-scratch, continue]
+                  default: from-scratch
+                note:
+                  type: [string, "null"]
+                  maxLength: 10000
+      responses:
+        "202":
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [executionRun, mode]
+                properties:
+                  executionRun: { type: string, format: uuid }
+                  mode: { type: string, enum: [from-scratch, continue] }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/execution-runs/{executionRun}/resolve:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+      - $ref: "#/components/parameters/executionRun"
+    post:
+      tags: [Executions and launches]
+      operationId: resolveExecutionRun
+      summary: Resolve a stopped execution
+      description: >-
+        Records the note of a person holding a restart role of the stopped
+        run's execution. The answer means recorded, not released: the
+        Orchestrator acknowledges or rejects the request, and the artifact's
+        `executionRuns` show `resolutionPending` meanwhile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [note]
+              properties:
+                note:
+                  type: string
+                  minLength: 1
+                  maxLength: 10000
+                  description: Not blank after trimming.
+      responses:
+        "202":
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [executionRun]
+                properties:
+                  executionRun: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /artifacts/{artifact}/launches/{launch}/decisions:
+    parameters:
+      - $ref: "#/components/parameters/artifact"
+      - $ref: "#/components/parameters/launch"
+    post:
+      tags: [Executions and launches]
+      operationId: decideLaunch
+      summary: Answer a launch request
+      description: >-
+        Answers the launch's current pending request with one of its allowed
+        actions, by a person holding a restart role of the admitting
+        execution. Promotion needs a ready comparison and a nonblank note. A
+        request no longer answerable answers 409 `execution-run-going`. The
+        answer means recorded; the Orchestrator acts on it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request, action]
+              properties:
+                request: { type: string, format: uuid }
+                action: { $ref: "#/components/schemas/LaunchAction" }
+                note: { type: string, maxLength: 10000, default: "" }
+      responses:
+        "202":
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [launch]
+                properties:
+                  launch: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+    get:
+      tags: [Steps]
+      operationId: readStep
+      summary: Read a step
+      description: >-
+        The step as the caller sees it: the current version with only the
+        caller's own inputs, the history the same for everyone, the rule's
+        progress, a writing or failed round, and the actions the caller may
+        take now. Studio checks each action again when it arrives.
+      responses:
+        "200":
+          description: The step.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Step" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}/versions/{number}:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+      - $ref: "#/components/parameters/number"
+    get:
+      tags: [Steps]
+      operationId: readVersion
+      summary: Read a version
+      responses:
+        "200":
+          description: The version.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Version" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}/versions/{number}/files/{path}:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+      - $ref: "#/components/parameters/number"
+      - name: path
+        in: path
+        required: true
+        description: >-
+          The file's path in the version, as its `files` list names it; it may
+          hold `/`, and each segment is percent-encoded.
+        schema: { type: string }
+    get:
+      tags: [Steps]
+      operationId: readVersionFile
+      summary: Read a version's file
+      description: >-
+        The file's bytes, with a `Content-Type` from its extension: `.json`
+        `application/json`, `.md` `text/markdown; charset=utf-8`, `.html`
+        `text/html; charset=utf-8`, `.txt` `text/plain; charset=utf-8`, any
+        other `application/octet-stream`. Never render an HTML file in the
+        app's own page; see the mockup rules in "Build your own app".
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Json" } }
+            text/markdown: { schema: { type: string, contentMediaType: application/octet-stream } }
+            text/html: { schema: { type: string, contentMediaType: application/octet-stream } }
+            text/plain: { schema: { type: string, contentMediaType: application/octet-stream } }
+            application/octet-stream: { schema: { type: string, contentMediaType: application/octet-stream } }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}/inputs/{field}:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+      - name: field
+        in: path
+        required: true
+        schema: { type: string, minLength: 1 }
+    put:
+      tags: [Steps]
+      operationId: saveInput
+      summary: Save an input
+      description: >-
+        Saves the caller's value of an input of the version named, or clears it
+        with null. Studio validates a value against the value schema copied
+        into that version. Refused with `stale-version` when the version is
+        not the current one, `round-writing` while a round writes,
+        `step-finished`, `not-an-input` and `invalid-value`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, value]
+              properties:
+                version: { $ref: "#/components/schemas/VersionNumber" }
+                value: { $ref: "#/components/schemas/Json" }
+      responses:
+        "204": { description: Saved. }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}/comments:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+    post:
+      tags: [Steps]
+      operationId: comment
+      summary: Comment on a field
+      description: >-
+        A comment on a field of the version named, optionally with an anchor
+        the field's component understands. Text and anchor refuse NUL
+        characters and unpaired surrogates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, field, text]
+              properties:
+                version: { $ref: "#/components/schemas/VersionNumber" }
+                field: { type: string, minLength: 1 }
+                text: { type: string, minLength: 1, maxLength: 10000 }
+                anchor: { $ref: "#/components/schemas/CommentAnchor" }
+      responses:
+        "201":
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}/reactions:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+    post:
+      tags: [Steps]
+      operationId: react
+      summary: React to a version
+      description: >-
+        Approves the version named or requests a revision, recording the
+        caller's roles and a snapshot of their inputs. `selectionRevision`
+        names the library selection shown; omitted means 0, and a stale one
+        answers `stale-selection`. Offer only what the step's `actions` list.
+        A reaction equal to the caller's last one records nothing and answers
+        the step's state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, reaction]
+              properties:
+                version: { $ref: "#/components/schemas/VersionNumber" }
+                reaction: { type: string, enum: [approve, request-revision] }
+                selectionRevision: { type: integer, minimum: 0 }
+      responses:
+        "201":
+          description: Recorded, with the step's state after it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { $ref: "#/components/schemas/StepState" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}/retry:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+    post:
+      tags: [Steps]
+      operationId: retry
+      summary: Ask a failed round again
+      description: Starts a failed round again, with three new attempts. No body.
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { $ref: "#/components/schemas/StepState" }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: >-
+        The token `POST /sessions` gives, 64 lowercase hexadecimal characters.
+        A missing, unknown, expired or revoked token answers 401
+        `unauthenticated`. `DELETE /sessions` revokes it, and changing the
+        account's password with `quatilo user password` revokes all of the
+        account's tokens.
+  parameters:
+    artifact:
+      name: artifact
+      in: path
+      required: true
+      description: An artifact ID; anything else answers 404.
+      schema: { type: string, format: uuid }
+    file:
+      name: file
+      in: path
+      required: true
+      description: A library file ID; anything else answers 404.
+      schema: { type: string, format: uuid }
+    executionRun:
+      name: executionRun
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    launch:
+      name: launch
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    flowRun:
+      name: flowRun
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    step:
+      name: step
+      in: path
+      required: true
+      description: The step's id in the flow.
+      schema: { type: string, minLength: 1 }
+    number:
+      name: number
+      in: path
+      required: true
+      description: The version's number, from 1.
+      schema: { type: integer, minimum: 1, maximum: 999999999 }
+  responses:
+    EventStream:
+      description: Server-sent events.
+      content:
+        text/event-stream:
+          schema: { type: string }
+    InvalidRequest:
+      description: A body, query or path that does not match.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error400" }
+    Unauthenticated:
+      description: >-
+        No token, or one unknown, expired or revoked; at sign-in, a wrong
+        username or password.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error401" }
+    Forbidden:
+      description: The caller holds none of the roles the operation needs.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error403" }
+    NotFound:
+      description: An operation, artifact, flow, flow run, step, version, field or file that does not exist.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error404" }
+    Conflict:
+      description: >-
+        The state no longer allows it, such as a write naming a version that
+        is not current; read again and ask again.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error409" }
+    TooLarge:
+      description: The upload exceeds the request or file limit.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error413" }
+    Unprocessable:
+      description: >-
+        The workspace (catalog, flows or teams) cannot be read or is invalid,
+        with its problems; or a file Studio does not accept.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error422" }
+    Defect:
+      description: Studio failed; the request may or may not have taken effect.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error500" }
+  schemas:
+    Json:
+      description: Any JSON value.
+    Empty:
+      type: [object, "null"]
+      additionalProperties: false
+    Time:
+      type: string
+      format: date-time
+    Username:
+      type: string
+      description: A person's username, as their account and the workspace's teams name it.
+    Position:
+      type: string
+      pattern: "^(0|[1-9][0-9]*)$"
+      description: An activity position as a decimal string; "0" is before the first event.
+    VersionNumber:
+      type: integer
+      minimum: 1
+    StepState:
+      type: string
+      enum: [waiting, writing, open, failed, finished]
+    FlowRef:
+      type: object
+      required: [id, name, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: integer, minimum: 1 }
+    Session:
+      type: object
+      required: [token, username, expiresAt]
+      properties:
+        token: { type: string, pattern: "^[0-9a-f]{64}$" }
+        username: { $ref: "#/components/schemas/Username" }
+        expiresAt: { $ref: "#/components/schemas/Time" }
+    PropType:
+      type: object
+      description: >-
+        The type of a prop or value: a scalar `type`, a `choice` among
+        `values`, a `list` of `items`, or a JSON Schema in `schema`; `required`
+        for a prop the component needs.
+      properties:
+        type: { type: string, enum: [string, integer, number, boolean, choice, list] }
+        values:
+          type: array
+          items: { type: string }
+        items: { $ref: "#/components/schemas/PropType" }
+        schema: { $ref: "#/components/schemas/Json" }
+        required: { type: boolean }
+    Component:
+      type: object
+      required: [description, value, props]
+      properties:
+        description: { type: string }
+        value: { type: string, description: The prop that holds the field's value. }
+        props:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/PropType" }
+    Catalog:
+      type: object
+      required: [components]
+      properties:
+        components:
+          type: object
+          description: Each component by name, the name the app's component map uses.
+          additionalProperties: { $ref: "#/components/schemas/Component" }
+    FieldDeclaration:
+      type: object
+      required: [name, component, props, readOnly, required]
+      properties:
+        name: { type: string }
+        component: { type: string }
+        props:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/Json" }
+        readOnly: { type: boolean }
+        required: { type: boolean }
+    StepDeclaration:
+      type: object
+      required: [id, name, fields, skills, session, rule]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        rollout: { type: boolean, const: true }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/FieldDeclaration" }
+        skills: { $ref: "#/components/schemas/Skills" }
+        session:
+          type: object
+          properties:
+            model: { type: string }
+            thinking: { type: string }
+            contextLimit: { type: integer, minimum: 1 }
+            timeoutSeconds: { type: integer, minimum: 1 }
+        code:
+          type: object
+          required: [read]
+          properties:
+            read: { type: boolean, const: true }
+            services:
+              type: array
+              items: { type: string }
+        rule: { $ref: "#/components/schemas/Rule" }
+    Skills:
+      type: object
+      properties:
+        start: { type: string }
+        revision: { type: string }
+    Rule:
+      type: object
+      required: [minPeople, roles]
+      properties:
+        minPeople: { type: integer, minimum: 1 }
+        roles:
+          type: array
+          items: { type: string }
+    Flow:
+      type: object
+      required: [id, name, version, requires, steps]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: integer, minimum: 1 }
+        requires:
+          type: array
+          description: The flows that must have finished on an artifact before this one starts there.
+          items: { type: string }
+        title:
+          type: object
+          description: The read-only field whose value becomes the artifact's title.
+          required: [step, field]
+          properties:
+            step: { type: string }
+            field: { type: string }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/StepDeclaration" }
+    Flows:
+      type: object
+      required: [flows, refused]
+      properties:
+        flows:
+          type: array
+          items: { $ref: "#/components/schemas/Flow" }
+        refused:
+          type: array
+          items:
+            type: object
+            required: [file, problems]
+            properties:
+              file: { type: string }
+              problems:
+                type: array
+                items: { type: string }
+    StepSummary:
+      type: object
+      required: [id, name, state, version]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        state: { $ref: "#/components/schemas/StepState" }
+        version:
+          type: [integer, "null"]
+          description: The current version's number.
+    FlowRun:
+      type: object
+      required: [id, ordinal, flow, state, startedBy, startedAt, finishedAt, steps]
+      properties:
+        id: { type: string, format: uuid }
+        ordinal: { type: integer, minimum: 1 }
+        flow: { $ref: "#/components/schemas/FlowRef" }
+        state: { type: string, enum: [running, finished] }
+        startedBy: { $ref: "#/components/schemas/Username" }
+        startedAt: { $ref: "#/components/schemas/Time" }
+        finishedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Time"
+            - type: "null"
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/StepSummary" }
+    ArtifactFlow:
+      type: object
+      required: [id, name, finished]
+      description: A flow that ran on the artifact, with its latest run's name and whether a run finished.
+      properties:
+        id: { type: string }
+        name: { type: string }
+        finished: { type: boolean }
+    Artifact:
+      type: object
+      required: [id, title, createdBy, createdAt, archived, archivedAt, archivedBy, flows, flowRuns]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, "null"] }
+        createdBy: { $ref: "#/components/schemas/Username" }
+        createdAt: { $ref: "#/components/schemas/Time" }
+        archived: { type: boolean }
+        archivedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Time"
+            - type: "null"
+        archivedBy: { type: [string, "null"] }
+        flows:
+          type: array
+          items: { $ref: "#/components/schemas/ArtifactFlow" }
+        flowRuns:
+          type: array
+          items: { $ref: "#/components/schemas/FlowRun" }
+    ArtifactDetail:
+      type: object
+      description: An artifact as reading one gives it; `launches` only when it has any.
+      required: [id, title, createdBy, createdAt, archived, archivedAt, archivedBy, flows, flowRuns, startable, executionRuns]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, "null"] }
+        createdBy: { $ref: "#/components/schemas/Username" }
+        createdAt: { $ref: "#/components/schemas/Time" }
+        archived: { type: boolean }
+        archivedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Time"
+            - type: "null"
+        archivedBy: { type: [string, "null"] }
+        flows:
+          type: array
+          items: { $ref: "#/components/schemas/ArtifactFlow" }
+        flowRuns:
+          type: array
+          items: { $ref: "#/components/schemas/FlowRun" }
+        startable:
+          type: array
+          description: Every flow of `GET /flows`, with whether it can start on the artifact now; empty when the flows cannot be read.
+          items: { $ref: "#/components/schemas/StartOption" }
+        executionRuns:
+          type: array
+          description: The execution runs, in the order they started.
+          items: { $ref: "#/components/schemas/ExecutionRun" }
+        launches:
+          type: array
+          items: { $ref: "#/components/schemas/Launch" }
+    Reason:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: The error code the operation would answer. }
+        message: { type: string }
+    StartOption:
+      type: object
+      required: [id, name, canStart]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        canStart: { type: boolean }
+        reason:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            missing:
+              type: array
+              description: The required flows that have not finished on the artifact.
+              items: { type: string }
+    ExecutionRun:
+      type: object
+      required: [id, execution, state, kind, startedAt, endedAt, canResolve, restart]
+      properties:
+        id: { type: string, format: uuid }
+        execution: { $ref: "#/components/schemas/FlowRef" }
+        state: { type: string, enum: [going, finished, cancelled, stopped, resolved] }
+        kind:
+          type: [string, "null"]
+          description: How a cancelled or stopped run ended, such as `failed` or `needs`.
+        reason: { type: [string, "null"] }
+        rolloutWait:
+          type: object
+          required: [kind, reason]
+          properties:
+            kind: { type: string, enum: [resource-check, external-merge] }
+            reason: { type: string }
+        resolutionPending:
+          type: boolean
+          description: Present while a resolution request awaits the Orchestrator.
+        startedAt: { $ref: "#/components/schemas/Time" }
+        endedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Time"
+            - type: "null"
+        canResolve: { type: boolean }
+        restart:
+          oneOf:
+            - type: object
+              required: [canRestart]
+              properties:
+                canRestart: { type: boolean, const: true }
+            - type: object
+              required: [canRestart, reason]
+              properties:
+                canRestart: { type: boolean, const: false }
+                reason: { $ref: "#/components/schemas/Reason" }
+    LaunchAction:
+      type: string
+      enum: [recheck, disable, service-reversal, promote]
+    ComparisonGroup:
+      type: object
+      required: [variant, value, sampleCount]
+      properties:
+        variant: { type: string }
+        value: { type: number }
+        sampleCount: { type: integer, minimum: 0 }
+    LaunchComparison:
+      oneOf:
+        - type: object
+          required: [experiment, metric, windowStart, windowEnd, criteria, status, groups, difference, observedAt]
+          properties:
+            experiment: { type: string }
+            metric: { type: string }
+            windowStart: { $ref: "#/components/schemas/Time" }
+            windowEnd: { $ref: "#/components/schemas/Time" }
+            criteria: { type: string }
+            status: { type: string, const: ready }
+            groups:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items: { $ref: "#/components/schemas/ComparisonGroup" }
+            difference: { type: number }
+            observedAt: { $ref: "#/components/schemas/Time" }
+        - type: object
+          required: [experiment, metric, windowStart, windowEnd, criteria, status, reason]
+          properties:
+            experiment: { type: string }
+            metric: { type: string }
+            windowStart: { $ref: "#/components/schemas/Time" }
+            windowEnd: { $ref: "#/components/schemas/Time" }
+            criteria: { type: string }
+            status: { type: string, const: unavailable }
+            reason: { type: string, enum: [unavailable, invalid, stale] }
+    ProtectionReading:
+      type: object
+      required: [metric, variant, minimumSample, anomalyRules, worseWhen, limit, value, sampleCount, observedAt, problem]
+      properties:
+        metric: { type: string }
+        variant: { type: [string, "null"] }
+        minimumSample: { type: integer, minimum: 0 }
+        anomalyRules:
+          type: array
+          items: { type: string }
+        worseWhen: { type: string, enum: [higher, lower] }
+        limit: { type: number }
+        value: { type: [number, "null"] }
+        sampleCount: { type: [integer, "null"], minimum: 0 }
+        observedAt: { type: [string, "null"], format: date-time }
+        problem: { type: [string, "null"] }
+    Launch:
+      type: object
+      required: [launch, execution, stage, area, service, environment, reason, exposedAt, nextCheckAt, windowEnd, pending, readings, comparison, decisionPending, decisionRejection, effects, canDecide]
+      properties:
+        launch: { type: string, format: uuid }
+        execution: { type: string }
+        stage:
+          type: string
+          enum: [queued, starting, observing, held, awaiting-comparison, promoting, promoted, protecting, protected]
+        area: { type: [string, "null"] }
+        service: { type: [string, "null"] }
+        environment: { type: [string, "null"] }
+        reason: { type: [string, "null"] }
+        exposedAt: { type: [string, "null"], format: date-time }
+        nextCheckAt: { type: [string, "null"], format: date-time }
+        windowEnd: { type: [string, "null"], format: date-time }
+        pending:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, kind, reason, actions]
+              properties:
+                id: { type: string, format: uuid }
+                kind: { type: string, enum: [configuration, evidence, comparison, effect, service, service-handoff] }
+                reason: { type: string }
+                actions:
+                  type: array
+                  items: { $ref: "#/components/schemas/LaunchAction" }
+        readings:
+          type: array
+          items: { $ref: "#/components/schemas/ProtectionReading" }
+        comparison:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/LaunchComparison"
+        decisionPending: { type: boolean }
+        decisionRejection: { type: [string, "null"] }
+        effects:
+          type: array
+          items:
+            type: object
+            required: [effect, outcome]
+            properties:
+              effect: { type: string, enum: [configure, target, promote, disable, end, alert] }
+              outcome: { type: string, enum: [requested, confirmed, unknown, failed] }
+        canDecide: { type: boolean }
+    ArtifactSummary:
+      type: object
+      required: [id, title, createdBy, createdAt, updatedAt, archived, archivedAt, archivedBy, flowRun]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, "null"] }
+        createdBy: { $ref: "#/components/schemas/Username" }
+        createdAt: { $ref: "#/components/schemas/Time" }
+        updatedAt: { $ref: "#/components/schemas/Time" }
+        archived: { type: boolean }
+        archivedAt:
+          oneOf:
+            - $ref: "#/components/schemas/Time"
+            - type: "null"
+        archivedBy: { type: [string, "null"] }
+        stoppedExecutions:
+          type: array
+          description: Present when an execution is stopped and not yet resolved.
+          items:
+            type: object
+            required: [executionRun, kind, reason]
+            properties:
+              executionRun: { type: string }
+              kind: { type: string }
+              reason: { type: string }
+        pendingLaunches:
+          type: array
+          description: Present when a launch waits for a person.
+          items:
+            type: object
+            required: [launch, execution, reason]
+            properties:
+              launch: { type: string }
+              execution: { type: string }
+              reason: { type: string }
+        flowRun:
+          description: The current or latest flow run.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, flow, state, step]
+              properties:
+                id: { type: string, format: uuid }
+                flow: { $ref: "#/components/schemas/FlowRef" }
+                state: { type: string, enum: [running, finished] }
+                step:
+                  oneOf:
+                    - type: "null"
+                    - $ref: "#/components/schemas/StepSummary"
+    ArtifactPage:
+      type: object
+      required: [artifacts, nextCursor]
+      properties:
+        artifacts:
+          type: array
+          items: { $ref: "#/components/schemas/ArtifactSummary" }
+        nextCursor: { type: [string, "null"] }
+    ArtifactEvent:
+      type: object
+      description: >-
+        One activity event: its position, type, time and artifact, and the
+        public fields of its type, such as `flowRun`, `person`, `step`,
+        `number` or `executionRun`. A client shows a type it does not know as
+        data. Events never hold version contents, input snapshots, comment
+        text or content hashes.
+      required: [position, type, time, artifact]
+      properties:
+        position: { $ref: "#/components/schemas/Position" }
+        type: { type: string }
+        time: { $ref: "#/components/schemas/Time" }
+        artifact: { type: string, format: uuid }
+      additionalProperties: true
+    LibraryFile:
+      type: object
+      required: [id, name, mediaType, size, considered]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        mediaType: { type: string }
+        size: { type: integer, minimum: 0 }
+        considered: { type: boolean }
+    LibraryAction:
+      type: object
+      required: [artifact, file, at, person, action, flowRun, stepIndex, version, round]
+      properties:
+        artifact: { type: string, format: uuid }
+        file: { type: string, format: uuid }
+        at: { $ref: "#/components/schemas/Time" }
+        person:
+          type: [string, "null"]
+          description: The person, or null for a file a round added.
+        action: { type: string, enum: [attached, considered, disregarded, added] }
+        flowRun: { type: [string, "null"] }
+        stepIndex: { type: [integer, "null"] }
+        version: { type: [integer, "null"] }
+        round: { type: [string, "null"] }
+    Library:
+      type: object
+      required: [selectionRevision, files, history]
+      properties:
+        selectionRevision: { type: integer, minimum: 0 }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/LibraryFile" }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/LibraryAction" }
+    FileState:
+      type: object
+      required: [id, considered, selectionRevision]
+      properties:
+        id: { type: string, format: uuid }
+        considered: { type: boolean }
+        selectionRevision: { type: integer, minimum: 0 }
+    FieldView:
+      type: object
+      description: >-
+        A field of a version, from the version's own structure: `value` for a
+        read-only field that has one, `input` (the caller's own value, or
+        null) for an input of the current version.
+      required: [name, component, props, readOnly, required]
+      properties:
+        name: { type: string }
+        component: { type: string }
+        props:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/Json" }
+        readOnly: { type: boolean }
+        required: { type: boolean }
+        value: { $ref: "#/components/schemas/Json" }
+        input: { $ref: "#/components/schemas/Json" }
+    FileEntry:
+      type: object
+      required: [path, size]
+      properties:
+        path: { type: string }
+        size: { type: integer, minimum: 0 }
+    GenerationFiles:
+      description: The library files the round received, empty for none, null when unknown.
+      oneOf:
+        - type: "null"
+        - type: array
+          items:
+            type: object
+            required: [id, name, size, mediaType]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              size: { type: integer, minimum: 0 }
+              mediaType: { type: string }
+    Ran:
+      description: The model and thinking that wrote the version and why it fell back, or null for a version no round wrote.
+      oneOf:
+        - type: "null"
+        - type: object
+          required: [model, thinking, fallback]
+          properties:
+            model: { type: string }
+            thinking: { type: [string, "null"] }
+            fallback: { type: [string, "null"] }
+    CommentAnchor:
+      type: object
+      additionalProperties: false
+      required: [data]
+      description: >-
+        A place in what the field shows, in the component's own format, at
+        most 4 KiB as JSON; `file` names a file of the same version.
+      properties:
+        data:
+          type: object
+        file: { type: string, minLength: 1 }
+    Comment:
+      type: object
+      required: [id, field, person, text, at]
+      properties:
+        id: { type: string }
+        field: { type: string }
+        person: { $ref: "#/components/schemas/Username" }
+        text: { type: string }
+        at: { $ref: "#/components/schemas/Time" }
+        anchor: { $ref: "#/components/schemas/CommentAnchor" }
+    Reaction:
+      type: object
+      required: [person, reaction, roles, counts, at]
+      properties:
+        person: { $ref: "#/components/schemas/Username" }
+        reaction: { type: string, enum: [approve, request-revision] }
+        roles:
+          type: array
+          items: { type: string }
+        counts: { type: boolean, description: Whether it counts toward the rule. }
+        at: { $ref: "#/components/schemas/Time" }
+        snapshot:
+          $ref: "#/components/schemas/Json"
+          description: The person's saved inputs; on the current version only the caller's own.
+    CurrentVersion:
+      type: object
+      required: [number, ran, fields, files, generationFiles, comments, reactions]
+      properties:
+        number: { $ref: "#/components/schemas/VersionNumber" }
+        ran: { $ref: "#/components/schemas/Ran" }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/FieldView" }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/FileEntry" }
+        generationFiles: { $ref: "#/components/schemas/GenerationFiles" }
+        comments:
+          type: array
+          items: { $ref: "#/components/schemas/Comment" }
+        reactions:
+          type: array
+          description: Each person's last reaction.
+          items: { $ref: "#/components/schemas/Reaction" }
+    HistoryVersion:
+      type: object
+      required: [number, ran, fields, files, generationFiles, inputs, comments, reactions]
+      properties:
+        number: { $ref: "#/components/schemas/VersionNumber" }
+        ran: { $ref: "#/components/schemas/Ran" }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/FieldView" }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/FileEntry" }
+        generationFiles: { $ref: "#/components/schemas/GenerationFiles" }
+        inputs:
+          type: array
+          items:
+            type: object
+            required: [person, field, value]
+            properties:
+              person: { $ref: "#/components/schemas/Username" }
+              field: { type: string }
+              value: { $ref: "#/components/schemas/Json" }
+        comments:
+          type: array
+          items: { $ref: "#/components/schemas/Comment" }
+        reactions:
+          type: array
+          items: { $ref: "#/components/schemas/Reaction" }
+    Step:
+      type: object
+      required: [artifact, flowRun, selectionRevision, consideredFiles, step, current, round, rule, history, content, actions]
+      properties:
+        artifact: { type: string, format: uuid }
+        flowRun: { type: string, format: uuid }
+        selectionRevision:
+          type: integer
+          minimum: 0
+          description: The library selection to name when reacting; on a finished step, the approved one.
+        consideredFiles:
+          type: array
+          items:
+            type: object
+            required: [id, name, size]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              size: { type: integer, minimum: 0 }
+        step:
+          type: object
+          required: [id, name, state, fields, skills]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            state: { $ref: "#/components/schemas/StepState" }
+            fields:
+              type: array
+              description: The fields the step declares, in order; others in a version were added by a round.
+              items: { type: string }
+            skills: { $ref: "#/components/schemas/Skills" }
+        current:
+          description: The current version; null while the step waits, before its first version and once it finished.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/CurrentVersion"
+        round:
+          description: The round while the step is writing or failed.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [state, attempts, startedAt, attempt, attemptLimit, runner]
+              properties:
+                state: { type: string, enum: [writing, recorded, failed] }
+                attempts: { type: integer, minimum: 0 }
+                startedAt: { $ref: "#/components/schemas/Time" }
+                attempt: { type: integer, minimum: 0 }
+                attemptLimit: { type: integer, minimum: 1 }
+                runner: { type: [string, "null"] }
+                problems:
+                  type: array
+                  description: What was wrong with the last result, once the round failed.
+                  items: { type: string }
+        rule:
+          type: object
+          required: [minPeople, roles, counted, missingRoles, met]
+          properties:
+            minPeople: { type: integer, minimum: 1 }
+            roles:
+              type: array
+              items: { type: string }
+            counted:
+              type: array
+              items: { $ref: "#/components/schemas/Username" }
+            missingRoles:
+              type: array
+              items: { type: string }
+            met: { type: boolean }
+        callerRoles:
+          type: array
+          description: The roles the caller holds now; absent when the teams cannot be read.
+          items: { type: string }
+        history:
+          type: array
+          description: Earlier versions, oldest first, the same for everyone; on a finished step also the approved one.
+          items: { $ref: "#/components/schemas/HistoryVersion" }
+        content:
+          description: On a finished step, its approved version and the approvals.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [number, fields, files, generationFiles, approvals]
+              properties:
+                number: { $ref: "#/components/schemas/VersionNumber" }
+                fields:
+                  type: array
+                  items: { $ref: "#/components/schemas/FieldView" }
+                files:
+                  type: array
+                  items: { $ref: "#/components/schemas/FileEntry" }
+                generationFiles: { $ref: "#/components/schemas/GenerationFiles" }
+                approvals:
+                  type: array
+                  items:
+                    type: object
+                    required: [person, roles, counts, snapshot]
+                    properties:
+                      person: { $ref: "#/components/schemas/Username" }
+                      roles:
+                        type: array
+                        items: { type: string }
+                      counts: { type: boolean }
+                      snapshot: { $ref: "#/components/schemas/Json" }
+        actions:
+          type: array
+          description: What the caller may do now.
+          items: { type: string, enum: [save-input, comment, approve, request-revision, retry] }
+    Version:
+      type: object
+      required: [number, fields, files, generationFiles]
+      properties:
+        number: { $ref: "#/components/schemas/VersionNumber" }
+        fields:
+          type: array
+          items: { $ref: "#/components/schemas/FieldView" }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/FileEntry" }
+        generationFiles: { $ref: "#/components/schemas/GenerationFiles" }
+    Error400:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [invalid-request] }
+            message: { type: string }
+            problems:
+              type: array
+              items: { type: string }
+    Error401:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [unauthenticated] }
+            message: { type: string }
+            problems:
+              type: array
+              items: { type: string }
+    Error403:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [role-required] }
+            message: { type: string }
+            problems:
+              type: array
+              items: { type: string }
+    Error404:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [not-found] }
+            message: { type: string }
+            problems:
+              type: array
+              items: { type: string }
+    Error409:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - stale-version
+                - stale-selection
+                - library-full
+                - operation-conflict
+                - round-writing
+                - round-failed
+                - step-finished
+                - step-waiting
+                - not-an-input
+                - required-input
+                - inputs-require-review
+                - no-revision-skill
+                - round-not-failed
+                - flow-run-going
+                - flow-already-ran
+                - requirements-unmet
+                - invalid-value
+                - execution-run-going
+                - restart-mode-unavailable
+                - artifact-archived
+                - artifact-busy
+                - artifact-not-archived
+            message: { type: string }
+            problems:
+              type: array
+              items: { type: string }
+    Error413:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [file-too-large] }
+            message: { type: string }
+            problems:
+              type: array
+              items: { type: string }
+    Error422:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [workspace-invalid, unsupported-file, invalid-file-name] }
+            message: { type: string }
+            problems:
+              type: array
+              items: { type: string }
+    Error500:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, enum: [defect] }
+            message: { type: string }

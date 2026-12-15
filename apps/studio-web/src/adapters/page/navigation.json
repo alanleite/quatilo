@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "primaryAction": { "label": "New idea", "flow": "idea" },
+  "title": { "flow": "idea", "step": "register" },
+  "journey": ["idea", "bet", "change", "learning"],
+  "stages": [
+    {
+      "id": "ideation",
+      "label": "Ideation",
+      "intro": "Ideas people register first, then framed by AI as small bets.",
+      "sections": [{ "id": "ideas", "label": "Ideas", "flows": ["idea"] }],
+      "board": [
+        { "flow": "idea", "step": "register" },
+        { "flow": "idea", "step": "frame" }
+      ]
+    },
+    {
+      "id": "upstream",
+      "label": "Upstream",
+      "intro": "Evidence and a decision on each bet, then a thin spec and a plan; fixes take the fast lane.",
+      "sections": [
+        { "id": "bets", "label": "Evidence and decision", "flows": ["bet"] },
+        { "id": "changes", "label": "Specs and plans", "flows": ["change"] },
+        { "id": "fixes", "label": "Fixes", "flows": ["fix"] }
+      ],
+      "board": [
+        { "flow": "bet", "step": "evidence" },
+        { "flow": "bet", "step": "decision" },
+        { "flow": "change", "step": "spec" },
+        { "flow": "change", "step": "plan" },
+        { "flow": "fix", "step": "describe" },
+        { "flow": "fix", "step": "plan" }
+      ],
+      "start": [{ "label": "New fix", "flow": "fix" }]
+    },
+    {
+      "id": "downstream",
+      "label": "Downstream",
+      "coming": "Execution and production come with the Orchestrator."
+    },
+    {
+      "id": "learning",
+      "label": "Learning",
+      "intro": "What each change taught, read against what its bet declared.",
+      "sections": [
+        { "id": "learnings", "label": "Learnings", "flows": ["learning"] }
+      ],
+      "board": [{ "flow": "learning", "step": "read" }]
+    }
+  ],
+  "meters": [{ "flow": "change", "step": "spec", "maxWords": 500 }]
+}

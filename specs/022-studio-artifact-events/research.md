@@ -1,0 +1,7 @@
+# Research
+
+- The fact log writes facts in commit order under a shared lock. Its named reader handles one fact per transaction and advances its durable position in that transaction. Studio's existing reader already passed historical facts, so a separate reader is required to backfill the projection without rewinding it.
+- `GET /artifacts/{id}/updates` is authenticated SSE, but only sends a `changed` signal based on Studio's artifact revision. It neither includes events nor follows Orchestrator facts. The new event stream must use the projected history as its source and poll after its cursor, not infer delivery from notifications.
+- Studio facts include `flow-run.started`, `version.recorded`, `version.approved`, `version.revision-requested`, `round.failed`, `step.finished` and `flow-run.finished`. The first, version, reaction, step and final flow facts satisfy the approved families. `round.failed` supplies no useful category beyond the event type, but is useful to report a failed Studio round without publishing its problems.
+- Internal reasons are unbounded strings and can contain internal details. Only the typed failure category or outcome is returned. Other sensitive fields such as reaction snapshots and finished-step file hashes never enter the projection.
+- The execution-start fact names the execution and version but not the full future step list. The screen shows observed steps without claiming to know future steps.

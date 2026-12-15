@@ -1,0 +1,7 @@
+# GitHub signing boundary
+
+**Observed on GitHub.com:** A GitHub Actions App installation token in a dedicated private test repository called REST `git/blobs`, `git/trees` and `git/commits`. With no custom author, committer or signature, the service returned `verification.verified: true` and `reason: valid` for the expected tree and parent. The probe confirmed that `main` was unchanged and [fetched the detached object by SHA](https://github.com/alanleite/quatilo-github-signing-probe-20261215/actions/runs/49528954467). This proves the tested credential, not all App installations; the Runner verifies every candidate. The ordinary Quatilo App is not installed on the available sandbox repositories, so it was not used for a live write.
+
+**Decision:** Use [Git Database REST](https://docs.github.com/en/rest/git/commits#create-a-commit) for detached objects. `createCommitOnBranch` advances a branch in the signing call and has no multi-parent input; a temporary branch adds a ref mutation and can emit events. Neither is needed.
+
+**Decision:** Use the Runner's existing Git lease after verifying the detached commit. The [REST reference update](https://docs.github.com/en/rest/git/refs#update-a-reference) can require a fast-forward but has no expected-old-head parameter. The Runner checks ancestry against the prepared head before signing, then pushes the candidate with the exact expected-head lease. A signed update is always fast-forward when the branch exists; the lease also rejects an intervening move to an ancestor or a recreated branch at any different head.

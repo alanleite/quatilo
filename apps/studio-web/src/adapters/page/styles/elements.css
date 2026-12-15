@@ -1,0 +1,125 @@
+/* Copied from Quatilo's design-system styles (elements). */
+/* Foundation elements: Button, Tag, Chip, Avatar. Values from the prototype's .button, .tag, .chip, .avatar. */
+.cz-ui .cz-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--cz-radius-m);
+  padding: 10px 15px;
+  min-height: 39px;
+  font-weight: 650;
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cz-ui .cz-button {
+    transition: background 0.12s;
+  }
+}
+
+.cz-ui .cz-button--primary {
+  background: var(--cz-accent);
+  color: var(--cz-on-accent);
+}
+.cz-ui .cz-button--primary:hover:not(:disabled) {
+  background: var(--cz-accent-hover);
+}
+.cz-ui .cz-button--secondary {
+  background: var(--cz-surface);
+  color: var(--cz-ink-soft);
+  border: 1px solid var(--cz-input-line);
+}
+.cz-ui .cz-button--secondary:hover:not(:disabled) {
+  background: var(--cz-hover);
+}
+.cz-ui .cz-button--quiet {
+  background: transparent;
+  color: var(--cz-muted);
+}
+.cz-ui .cz-button--quiet:hover:not(:disabled) {
+  background: var(--cz-hover);
+}
+.cz-ui .cz-button--danger {
+  background: var(--cz-surface);
+  color: var(--cz-red-fg);
+  border: 1px solid var(--cz-input-line);
+}
+.cz-ui .cz-button--danger:hover:not(:disabled) {
+  background: var(--cz-red-bg);
+}
+
+.cz-ui .cz-tag,
+.cz-ui .cz-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--cz-radius-s);
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.cz-ui .cz-tag {
+  padding: 4px 8px;
+}
+.cz-ui .cz-chip {
+  padding: 3px 8px;
+}
+.cz-ui .cz-tag--neutral,
+.cz-ui .cz-chip--inherited {
+  color: var(--cz-neutral-fg);
+  background: var(--cz-neutral-bg);
+}
+.cz-ui .cz-tag--purple,
+.cz-ui .cz-chip--own {
+  color: var(--cz-purple-fg);
+  background: var(--cz-purple-bg);
+}
+.cz-ui .cz-tag--green {
+  color: var(--cz-green-fg);
+  background: var(--cz-green-bg);
+}
+.cz-ui .cz-tag--amber,
+.cz-ui .cz-chip--suggested {
+  color: var(--cz-amber-fg);
+  background: var(--cz-amber-bg);
+}
+.cz-ui .cz-tag--red {
+  color: var(--cz-red-fg);
+  background: var(--cz-red-bg);
+}
+.cz-ui .cz-tag--blue {
+  color: var(--cz-blue-fg);
+  background: var(--cz-blue-bg);
+}
+
+.cz-ui .cz-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 31px;
+  height: 31px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+}
+.cz-ui .cz-avatar--purple {
+  background: var(--cz-purple-bg);
+  color: var(--cz-purple-fg);
+}
+.cz-ui .cz-avatar--peach {
+  background: var(--cz-peach-bg);
+  color: var(--cz-peach-fg);
+}
+.cz-ui .cz-avatar--green {
+  background: var(--cz-green-bg);
+  color: var(--cz-green-fg);
+}
+.cz-ui .cz-avatar--blue {
+  background: var(--cz-blue-bg);
+  color: var(--cz-blue-fg);
+}
+.cz-ui .cz-avatar--empty {
+  background: transparent;
+  border: 1px dashed var(--cz-drop-line);
+  color: var(--cz-faint);
+}

@@ -1,0 +1,9 @@
+# The model every AI session uses unless its step names another, and the
+# model it falls back to when the provider refuses or fails the first.
+version: 1
+default:
+  model: openrouter/anthropic/claude-haiku-5.5
+  thinking: low
+fallback:
+  model: opencode-go/claude-haiku-5-5
+  thinking: low

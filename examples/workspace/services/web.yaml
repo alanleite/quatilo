@@ -1,0 +1,6 @@
+# An example service that depends on api, so api merges first.
+version: 1
+id: web
+repository: https://github.com/example-company/web.git
+branch: main
+dependsOn: [api]

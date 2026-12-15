@@ -1,0 +1,18 @@
+{
+  "name": "@quatilo/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dashboard": "bun src/main.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "postgres": "4.2.0"
+  },
+  "devDependencies": {
+    "@quatilo/contracts": "workspace:*",
+    "@types/bun": "1.4.5"
+  }
+}

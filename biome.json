@@ -1,0 +1,74 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "files": {
+    "includes": [
+      "**/*.js",
+      "**/*.mjs",
+      "**/*.ts",
+      "**/*.tsx",
+      "**/*.json",
+      "!!.opencode/skills",
+      "!!.specify",
+      "!!.runner-test",
+      "!!.studio-test",
+      "!!docs/.vitepress/dist",
+      "!!docs/.vitepress/cache",
+      "!!packages/contracts/schemas"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2 },
+  "javascript": { "formatter": { "quoteStyle": "double" } },
+  "plugins": ["./scripts/code-rules/no-classes.grit"],
+  "overrides": [
+    {
+      "includes": [
+        "apps/*/src/domain/**",
+        "apps/*/src/app/**",
+        "packages/*/src/domain/**",
+        "packages/*/src/app/**"
+      ],
+      "plugins": ["./scripts/code-rules/pure-layers.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "Bun": "pure-runtime: the domain and app layers never use `Bun`. Reach the runtime through a port; only adapters and main.ts use it.",
+                  "process": "pure-runtime: the domain and app layers never use `process`. Pass arguments, environment and exit codes through main.ts.",
+                  "globalThis": "pure-runtime: the domain and app layers never use `globalThis`. Take what you need as a parameter.",
+                  "require": "pure-runtime: the domain and app layers never use `require`. Use a static import.",
+                  "crypto": "pure-random: the domain and app layers never use `crypto`. Take identifiers and random values as parameters; an adapter creates them.",
+                  "performance": "pure-clock: the domain and app layers never use `performance`. Take the time as a parameter; an adapter reads the clock.",
+                  "fetch": "pure-io: the domain and app layers never use `fetch`. Put HTTP behind a port with an adapter.",
+                  "console": "pure-io: the domain and app layers never use `console`. Return what to report; main.ts or an adapter prints it.",
+                  "setTimeout": "pure-timer: the domain and app layers never use timers. Put timing behind a port with an adapter.",
+                  "setInterval": "pure-timer: the domain and app layers never use timers. Put timing behind a port with an adapter.",
+                  "setImmediate": "pure-timer: the domain and app layers never use timers. Put timing behind a port with an adapter.",
+                  "clearTimeout": "pure-timer: the domain and app layers never use timers. Put timing behind a port with an adapter.",
+                  "clearInterval": "pure-timer: the domain and app layers never use timers. Put timing behind a port with an adapter.",
+                  "clearImmediate": "pure-timer: the domain and app layers never use timers. Put timing behind a port with an adapter."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/*/src/domain/**", "packages/*/src/domain/**"],
+      "plugins": ["./scripts/code-rules/immutable-domain.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noParameterAssign": {
+              "level": "error",
+              "options": { "propertyAssignment": "allow" }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

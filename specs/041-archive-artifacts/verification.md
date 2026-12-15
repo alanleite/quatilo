@@ -1,0 +1,7 @@
+# Verification evidence
+
+- CI-001: with the unfinished-execution blocker deliberately disabled in `hasArchiveBlockers`, the PostgreSQL share-lock admission test failed: the archive succeeded instead of returning `artifact-busy`. The blocker was restored.
+- CI-002: with a deliberately corrupting title update added to migration 001, `app-up.test.ts` failed its artifact hash comparison after the V0 upgrade. The update was removed. The unmodified test also compares the existing flow, version, queue item and fact.
+- The Runner's PostgreSQL adapter test confirms a timed-out informational write may still commit. The Studio PostgreSQL reader test separately commits a late informational fact after archive and verifies that the shared reader projects it and then projects another artifact.
+- Visual inspection: the five changed site pages were rendered from the built VitePress HTML in the disposable browser. The Studio artifact screen was rendered from `ArtifactView` and its recorded fixture with the app's styles; the enabled Archive action and surrounding layout were inspected. These static captures do not test the interactive button; the synthetic action test covers success, refusal and rejection.
+- After the code review fixes, `bun run check` passed 2,664 synthetic tests in 18.5 seconds; `bun run test:integration`, serialized with `/private/tmp/quatilo-integration.lock`, passed 636 tests in 187.4 seconds. The code review is in [code-review.md](code-review.md).

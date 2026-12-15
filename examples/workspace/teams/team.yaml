@@ -1,0 +1,16 @@
+# Each person's username and roles; `quatilo user add` creates an account
+# for a username listed here.
+version: 1
+members:
+  - email: ana@example.com
+    name: Ana Lima
+    username: ana
+    roles: [product]
+  - email: caio@example.com
+    name: Caio Reis
+    username: caio
+    roles: [engineering, product]
+  - email: bea@example.com
+    name: Bea Souza
+    username: bea
+    roles: [engineering]

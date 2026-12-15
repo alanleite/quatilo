@@ -1,0 +1,17 @@
+{
+  "name": "@quatilo/content-store",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@quatilo/contracts": "workspace:*",
+    "postgres": "4.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  }
+}

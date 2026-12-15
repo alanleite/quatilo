@@ -1,0 +1,142 @@
+/* Copied from Quatilo's design-system styles (tokens). */
+/* Design tokens. Light values are copied intentionally from the validated prototype
+   (mockup-experiencia/style.css); dark values and the spacing/radius scales are new. */
+.cz-ui {
+  --cz-font: Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cz-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --cz-canvas: #f8faff;
+  --cz-surface: #fff;
+  --cz-surface-sunken: #f0f4fa;
+  --cz-ink: #182233;
+  --cz-ink-soft: #4b596b;
+  --cz-text: #4b596b;
+  --cz-muted: #4b596b;
+  --cz-faint: #6b7788;
+  --cz-line: #d9e1ec;
+  --cz-input-line: #e1dfe5;
+  --cz-placeholder: #a8a7ad;
+
+  --cz-accent: #1d4ed8;
+  --cz-accent-hover: #1e40af;
+  --cz-accent-ink: #1d4ed8;
+  --cz-accent-soft: #edf2f9;
+  --cz-accent-line: #cfc5ec;
+  --cz-accent-bar: #7661bb;
+  --cz-on-accent: #fff;
+  --cz-focus: #9e90d4;
+  --cz-hover: #f8f7fa;
+
+  --cz-neutral-fg: #6c6a72;
+  --cz-neutral-bg: #f2f1f1;
+  --cz-purple-fg: #6a59a8;
+  --cz-purple-bg: #f0edfa;
+  --cz-green-fg: #4f8a66;
+  --cz-green-bg: #eaf5ed;
+  --cz-amber-fg: #8a6420;
+  --cz-amber-bg: #faf0dd;
+  --cz-red-fg: #a83939;
+  --cz-red-bg: #fbecec;
+  --cz-blue-fg: #365e9c;
+  --cz-blue-bg: #eaf0fa;
+  --cz-peach-fg: #ac745e;
+  --cz-peach-bg: #fae6d9;
+
+  --cz-feedback-bg: #f2effa;
+  --cz-feedback-title: #5a4b7e;
+  --cz-feedback-text: #746b84;
+  --cz-feedback-mark: #7b67bb;
+  --cz-feedback-confirmed-bg: #eaf5ed;
+  --cz-feedback-confirmed-title: #3f7355;
+  --cz-feedback-confirmed-text: #5f8a70;
+
+  --cz-segment-off: #e6e3ea;
+  --cz-row-line: #f1eff3;
+  --cz-code-bg: #f1eff4;
+  --cz-drop-bg: #f6f4fa;
+  --cz-drop-line: #cfc9dc;
+  --cz-drop-hover-bg: #efebf8;
+  --cz-drop-hover-line: #a698d4;
+  --cz-thumb-bg: #efedf2;
+  --cz-backdrop: rgba(35, 28, 55, 0.45);
+
+  /* Elevation: panels have no border; a soft shadow lifts them. */
+  --cz-shadow-1: 0 1px 2px rgba(45, 35, 80, 0.05), 0 8px 24px -8px rgba(45, 35, 80, 0.12);
+  --cz-shadow-2: 0 1px 2px rgba(45, 35, 80, 0.06), 0 12px 30px -8px rgba(45, 35, 80, 0.2);
+  --cz-shadow-3: 0 30px 80px -20px rgba(30, 20, 60, 0.5);
+  --cz-shadow-item: 0 1px 2px rgba(45, 35, 80, 0.06), 0 6px 16px -8px rgba(45, 35, 80, 0.14);
+
+  --cz-space-1: 4px;
+  --cz-space-2: 8px;
+  --cz-space-3: 12px;
+  --cz-space-4: 16px;
+  --cz-space-5: 24px;
+  --cz-space-6: 32px;
+  --cz-radius-s: 5px;
+  --cz-radius-m: 8px;
+  --cz-radius-l: 12px;
+  --cz-radius-xl: 14px;
+}
+
+.cz-ui[data-theme="dark"] {
+  --cz-canvas: #0b0e14;
+  --cz-surface: #171d28;
+  --cz-surface-sunken: #10151e;
+  --cz-ink: #f1f4f8;
+  --cz-ink-soft: #c9cdd4;
+  --cz-text: #a3abb8;
+  --cz-muted: #a3abb8;
+  --cz-faint: #a09db8;
+  --cz-line: #29313e;
+  --cz-input-line: #77758a;
+  --cz-placeholder: #8f8d9c;
+  --cz-disabled-fg: #9c9aab;
+
+  --cz-accent: #60a5fa;
+  --cz-accent-hover: #93c5fd;
+  --cz-accent-ink: #93c5fd;
+  --cz-accent-soft: #151c27;
+  --cz-accent-line: #4a4270;
+  --cz-accent-bar: #8f7fcf;
+  --cz-on-accent: #17161c;
+  --cz-focus: #b7a9e6;
+  --cz-hover: #292733;
+
+  --cz-neutral-fg: #b3b1bd;
+  --cz-neutral-bg: #2c2a35;
+  --cz-purple-fg: #c2b7ee;
+  --cz-purple-bg: #2f2a47;
+  --cz-green-fg: #8cc7a1;
+  --cz-green-bg: #213329;
+  --cz-amber-fg: #e0b866;
+  --cz-amber-bg: #38301d;
+  --cz-red-fg: #ee9a9a;
+  --cz-red-bg: #3a2326;
+  --cz-blue-fg: #8fb3ea;
+  --cz-blue-bg: #212c40;
+  --cz-peach-fg: #e8a98f;
+  --cz-peach-bg: #3b2b25;
+
+  --cz-feedback-bg: #2a2640;
+  --cz-feedback-title: #cfc5ec;
+  --cz-feedback-text: #aaa2c4;
+  --cz-feedback-mark: #a595e0;
+  --cz-feedback-confirmed-bg: #213329;
+  --cz-feedback-confirmed-title: #8cc7a1;
+  --cz-feedback-confirmed-text: #86b79a;
+
+  --cz-segment-off: #34323f;
+  --cz-row-line: #2a2833;
+  --cz-code-bg: #2a2833;
+  --cz-drop-bg: #25232f;
+  --cz-drop-line: #4a4670;
+  --cz-drop-hover-bg: #2b2938;
+  --cz-drop-hover-line: #7c6fb8;
+  --cz-thumb-bg: #2c2a35;
+  --cz-backdrop: rgba(0, 0, 0, 0.6);
+
+  --cz-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --cz-shadow-2: 0 1px 2px rgba(0, 0, 0, 0.45), 0 12px 30px -8px rgba(0, 0, 0, 0.6);
+  --cz-shadow-3: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  --cz-shadow-item: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -8px rgba(0, 0, 0, 0.5);
+}

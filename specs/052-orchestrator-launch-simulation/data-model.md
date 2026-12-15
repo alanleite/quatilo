@@ -1,0 +1,9 @@
+# Data model: launch simulation
+
+- **Launch policy**: approved version reference, service, environment, target and previous deploy versions, stable flag and metric names, rollout stages, guardrails, observation windows and freshness limit. It declares irreversible effects, including an explicit empty list when there are none, and the person responsible for acting. An experiment configuration is optional; the example stages end at 100%.
+- **Launch run**: artifact and launch identifiers, approved policy snapshot, current stage, status, pending operation identifiers and known outcomes. A pending effect is never inferred to have failed solely from a missing response.
+- **Launch fact**: ordered immutable event with launch identity, policy version, event kind, operation identity where relevant, observed time supplied by Clock, and validated non-secret payload. Facts describe observations, decisions, action intent, action result, uncertainty and person requests.
+- **Action identity**: stable identifier supplied by Ids before effect intent is recorded. The same identity is used to reconcile the effect after interruption; conflicting reuse is refused.
+- **Person request**: its own fact with the reason and target launch, distinct from an alert delivery result. A simulation records the request but does not deliver a real notification.
+
+The domain folds facts in order into a new state and returns decisions and effect descriptions. Replay does not call any port. Application transactions serialize competing updates to a run and record effect intent before external calls; provider calls happen outside transactions, as with the existing code-host merge path. Each logical action has a stable key so repeated input cannot obtain a second operation id. On restart a pending action is observed, not blindly dispatched. An uncertain commit is checked against durable state before an effect.

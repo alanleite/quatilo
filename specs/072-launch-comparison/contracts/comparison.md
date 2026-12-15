@@ -1,0 +1,21 @@
+# Contract: Managed launch comparison and decision
+
+## Product evidence
+
+`experiments.observeResults` is an additive read-only operation in the existing version. The request names the service, environment, experiment, metric, ordered variants, start and end of the approved minimum window, minimum sample per variant, and required anomaly rules from the [approved rollout](../../064-rollout-approval/contracts/rollout.md). The answer repeats the identity and window, reports its source and observation time, and returns one row for each requested variant: its finite value, sample count and named anomaly states. Missing data, partial or extra variants, mismatched identity, insufficient samples, non-clear anomalies, and stale or future observations are unusable. The capability boundary distinguishes unsupported or unavailable results from confirmed evidence.
+
+A comparison fact records the full window, approved criteria, the available rows or an allowlisted failure category, and the signed, non-relative difference `B − A` when finite. A non-finite difference cannot authorize promotion. Neither raw provider messages nor provider-supplied source text is projected. Studio reads the latest comparison from the artifact's launch activity. It renders zero as data; it does not compute confidence or declare a winner. A later invalid result or protection hold does not rewrite earlier facts.
+
+## Promotion request
+
+The current launch decision route also accepts `promote`. Studio requires a nonblank reason and checks the caller's current roles against the admitting execution. The Orchestrator rechecks the recorded roles against the current restart-role declaration without calling Studio. The request belongs to one eligible comparison. A result that remains valid while awaiting a person does not by itself change the flag. The existing disable and recheck decisions stay available while evidence is unusable.
+
+The Orchestrator validates the decision against the current request, result and protection eligibility. Before issuing promotion it re-observes the same result window using a fresh read. Equality requires the same result identity, window, evidence validity, and values and sample counts for both variants. A newer observation timestamp does not make the result different. A changed result or invalid evidence replaces the request instead of authorizing an effect. A healthy due protection check preserves a pending promotion when the reviewed result still matches. An invalid or breaching check prevents an unissued promotion.
+
+The watcher records and observes `flags.set` at 100% for the approved flag, then records and observes experiment end. Each operation ID is scoped to the launch and effect. Once the promotion effect has been requested, only service-wide protection reads apply to new windows. A group breach already proven during the fixed split still takes the protective path. A service hold pauses an unissued end and prevents release, while previously requested effects can still be observed. Studio shows the service hold and the effect's latest confirmation separately. A confirmed healthy recheck or the person's disable decision is needed to leave the hold. No second promotion approval is required to reconcile effects already requested.
+
+When the controller knows a promotion was never sent, it may retry under the accepted decision only after rechecking due protection and obtaining fresh evidence that the reviewed comparison is unchanged.
+
+The launch is released only after the relevant flag state and experiment end are confirmed. A proven fixed-split group breach sends its alert independently. An unknown promotion keeps the claim, exposes a request to a person, and is rechecked by its original ID. Flag-off for a protective check or a person's disable waits for reconciliation to prevent a late promotion from overwriting it. Studio identifies that wait and does not show the flag as off. An end already confirmed need not be issued again; when protection takes over, the controller confirms flag-off before release.
+
+The `promoted` terminal state and comparison data are additive. Launches written before comparison retain their original fields and histories. The new controller reads a waiting launch using its stored exposure and minimum window rather than starting exposure over.

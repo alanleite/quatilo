@@ -1,0 +1,11 @@
+# Work queue
+
+- Stores work items in PostgreSQL and lets a taker claim one with a lease, renew it and finish only its current attempt (docs/architecture/communication.md, Work); it belongs to no component and never calls one
+- Studio and the Orchestrator enqueue with `enqueueWork` inside their own transaction; the Runner claims with `claimWork`, renews with `renewWork` and finishes with `finishWork`
+- Follows `docs/architecture/code.md`: every transition is a pure decision in `src/domain/lease.ts`; the `WorkStore` port in `src/ports.ts` only locks, reads and writes; use cases in `src/app/`; the PostgreSQL adapter in `src/adapters/`; the fake and the contract suite in `src/testing/` (exported as `@quatilo/work-queue/testing`); no `main.ts`
+- Lock order: a transaction that changes an item and writes facts calls the queue first and `writeFacts` after, so the item's row lock is always taken before the fact write lock (spec 002, T064)
+- Lease times use the database's clock, read after the row lock is held; the caller passes the lease time and the attempt limit, the queue keeps no settings
+- `claimWork` takes a `claimer`, an opaque non-empty string kept in `work_attempts.claimed_by` and returned in expired attempts and ended attempts' lists; the queue never reads it and never changes it once the attempt exists (spec 006)
+- Only a `succeeded` finish completes an item; every other finish, and a lease that ran out, counts as a failed attempt; at the attempt limit the item is given up, and a failed finish with `retry: false` gives it up at once; a requester may give the items of one `enqueueWork` call their own lower limit (`{ attemptLimit }`, kept in `work_items.attempt_limit`), which claim and finish use when it is below the taker's; the queue knows no diagnostics, so the taker decides which failures it retries
+- Own the queue's tables in `sql/schema.sql`, with their grants to `quatilo_studio` and `quatilo_components`, listed in `schemaFiles` of `scripts/db-prepare.ts` after the fact log's
+- Synthetic tests in `test/` use the fake; `test/integration/` runs the contract suite, the concurrency test and the race test against the test run's own database (`bun run test:integration`)

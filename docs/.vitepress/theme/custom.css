@@ -1,0 +1,514 @@
+html {
+  --site-zoom: 1;
+  zoom: var(--site-zoom);
+}
+
+@media (min-width: 768px) {
+  html {
+    --site-zoom: 1.05;
+  }
+}
+
+@media (min-width: 1440px) {
+  html {
+    --site-zoom: 1.15;
+  }
+
+  html:root {
+    --site-gutter: max(0px, (100vw / var(--site-zoom) - var(--vp-layout-max-width)) / 2);
+  }
+
+  html:root .VPContent.has-sidebar {
+    padding-right: var(--site-gutter);
+    padding-left: calc(var(--site-gutter) + var(--vp-sidebar-width));
+  }
+
+  html:root .VPNavBar.has-sidebar .content {
+    padding-right: calc(var(--site-gutter) + 32px);
+    padding-left: calc(var(--site-gutter) + var(--vp-sidebar-width));
+  }
+
+  html:root .VPNavBar.has-sidebar .divider {
+    padding-left: calc(var(--site-gutter) + var(--vp-sidebar-width));
+  }
+
+  html:root .VPSidebar,
+  html:root .VPNavBar.has-sidebar .container > .title {
+    padding-left: calc(var(--site-gutter) + 32px);
+    width: calc(var(--site-gutter) + var(--vp-sidebar-width));
+  }
+}
+
+@media (min-width: 1920px) {
+  html {
+    --site-zoom: 1.2;
+  }
+}
+
+@media (min-width: 2560px) {
+  html {
+    --site-zoom: 1.25;
+  }
+}
+
+@media (min-width: 960px) {
+  .VPDoc.has-sidebar .content {
+    max-width: 1100px;
+  }
+
+  .VPDoc.has-sidebar.has-aside .content-container {
+    max-width: 1000px;
+  }
+
+  .VPDoc.has-sidebar .aside {
+    display: none;
+  }
+}
+
+.vp-doc {
+  font-weight: 400;
+}
+
+.vp-doc strong {
+  color: var(--vp-c-text-1);
+  font-weight: 750;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  color: var(--vp-c-text-1);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.vp-doc h1 {
+  font-size: 2.4rem;
+}
+
+.vp-doc h2 {
+  font-size: 1.65rem;
+}
+
+.vp-doc .mermaid {
+  overflow-x: auto;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.vp-doc .mermaid svg {
+  display: block;
+  width: auto;
+  max-width: none !important;
+  height: auto;
+  margin: 0 auto;
+}
+
+.artifacts-page .vp-doc .mermaid svg {
+  width: 100%;
+  max-width: 100% !important;
+  height: auto;
+}
+
+.communication-page .vp-doc .mermaid svg {
+  width: 100%;
+  max-width: 100% !important;
+  height: auto;
+}
+
+.overview-page .vp-doc .mermaid svg,
+.runner-page .vp-doc .mermaid svg,
+.studio-page .vp-doc .mermaid svg {
+  max-width: 100% !important;
+  height: auto;
+}
+
+.communication-page .vp-doc .mermaid .messageText,
+.overview-page .vp-doc .mermaid .messageText,
+.runner-page .vp-doc .mermaid .messageText,
+.studio-page .vp-doc .mermaid .messageText {
+  paint-order: stroke;
+  stroke: var(--vp-c-bg) !important;
+  stroke-width: 12px;
+  stroke-linejoin: round;
+}
+
+/* Mermaid sizes each node for its own line height; keep the page's paragraph
+   spacing out of node labels so multi-line labels are not clipped. */
+.overview-page .vp-doc .mermaid .nodeLabel p,
+.runner-page .vp-doc .mermaid .nodeLabel p,
+.studio-page .vp-doc .mermaid .nodeLabel p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.overview-page .vp-doc .mermaid .nodeLabel small,
+.runner-page .vp-doc .mermaid .nodeLabel small,
+.studio-page .vp-doc .mermaid .nodeLabel small {
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc .mermaid .cluster rect {
+  fill: var(--vp-c-bg-soft) !important;
+  stroke: var(--vp-c-divider) !important;
+}
+
+.vp-doc .mermaid .cluster-label {
+  color: var(--vp-c-text-1) !important;
+}
+
+/* The Mermaid plugin forces its dark theme; keep the same visual palette
+   across modes without depending on that theme's default node colors. */
+.vp-doc .mermaid {
+  --diagram-node-bg: #eaf1ff;
+  --diagram-node-border: #2563eb;
+  --diagram-node-text: #172540;
+  --diagram-line: #2563eb;
+}
+
+.dark .vp-doc .mermaid {
+  --diagram-node-bg: #172338;
+  --diagram-node-border: #60a5fa;
+  --diagram-node-text: #f1f4f8;
+  --diagram-line: #60a5fa;
+}
+
+.vp-doc .mermaid .node .label-container {
+  fill: var(--diagram-node-bg) !important;
+  stroke: var(--diagram-node-border) !important;
+}
+
+.vp-doc .mermaid .nodeLabel {
+  color: var(--diagram-node-text) !important;
+}
+
+.vp-doc .mermaid .edgePath .path {
+  stroke: var(--diagram-line) !important;
+}
+
+.vp-doc .mermaid marker path {
+  fill: var(--diagram-line) !important;
+  stroke: var(--diagram-line) !important;
+}
+
+.vp-doc .mermaid .edgeLabel,
+.vp-doc .mermaid .edgeLabel p,
+.vp-doc .mermaid .labelBkg {
+  background-color: var(--vp-c-bg) !important;
+  fill: var(--vp-c-bg) !important;
+  color: var(--vp-c-text-1) !important;
+}
+
+.release-status {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+  color: var(--vp-c-text-2);
+}
+
+.release-status__circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.release-status--in-progress {
+  color: #a76800;
+}
+
+.release-status--done {
+  color: #21804b;
+}
+
+.dark .release-status--in-progress {
+  color: #e8ad4e;
+}
+
+.dark .release-status--done {
+  color: #52c783;
+}
+
+.release-status__fill,
+.release-status--done .release-status__circle {
+  fill: currentColor;
+}
+
+.release-status__check {
+  fill: none;
+  stroke: var(--vp-c-bg);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.releases-page .vp-doc ul {
+  list-style: none;
+  padding-left: 28px;
+}
+
+.releases-page .vp-doc li {
+  position: relative;
+  margin: 16px 0;
+}
+
+.releases-page .vp-doc li > .release-status {
+  position: absolute;
+  top: 3px;
+  left: -28px;
+}
+
+.releases-page .release-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  white-space: nowrap;
+}
+
+:root {
+  --vp-font-family-base: "Geist Variable", sans-serif;
+  --vp-font-family-mono: "JetBrains Mono Variable", monospace;
+  --vp-c-bg: #f8faff;
+  --vp-c-bg-alt: #f0f4fa;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #edf2f9;
+  --vp-c-text-1: #182233;
+  --vp-c-text-2: #4b596b;
+  --vp-c-text-3: #6b7788;
+  --vp-c-brand-1: #1d4ed8;
+  --vp-c-brand-2: #2563eb;
+  --vp-c-brand-3: #3b82f6;
+  --vp-c-brand-soft: rgba(37, 99, 235, 0.12);
+  --vp-c-divider: #d9e1ec;
+}
+
+.dark {
+  --vp-c-bg: #0b0e14;
+  --vp-c-bg-alt: #10151e;
+  --vp-c-bg-elv: #171d28;
+  --vp-c-bg-soft: #151c27;
+  --vp-c-text-1: #f1f4f8;
+  --vp-c-text-2: #a3abb8;
+  --vp-c-text-3: #798392;
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #86baff;
+  --vp-c-brand-3: #a4caff;
+  --vp-c-brand-soft: rgba(96, 165, 250, 0.16);
+  --vp-c-divider: #29313e;
+}
+
+.VPNavBarTitle .title {
+  color: var(--vp-c-brand-1);
+}
+
+code,
+code *,
+pre,
+pre * {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+
+.VPHero {
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+  --vp-button-brand-bg: var(--vp-c-brand-1);
+  --vp-button-brand-hover-bg: var(--vp-c-brand-2);
+  --vp-button-brand-text: var(--vp-c-bg);
+}
+
+.VPHero .name {
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+
+.VPHero .tagline {
+  max-width: 800px;
+  color: var(--vp-c-text-1);
+  font-size: clamp(1.15rem, 2vw, 1.4rem);
+  line-height: 1.6;
+}
+
+.doc-group-label {
+  margin-bottom: 14px;
+  color: var(--vp-c-brand-1);
+  font: 600 0.78rem/1.5 var(--vp-font-family-mono);
+  letter-spacing: 0.04em;
+}
+
+.vp-doc {
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc h1 {
+  color: var(--vp-c-text-1);
+  font-size: clamp(2.6rem, 4vw, 3.6rem);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+
+.vp-doc h1 + p {
+  color: var(--vp-c-text-1);
+  font-size: 1.18rem;
+  line-height: 1.7;
+}
+
+.vp-doc h2 {
+  color: var(--vp-c-brand-1);
+  font: 700 0.85rem/1.5 var(--vp-font-family-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.vp-doc h3 {
+  color: var(--vp-c-text-1);
+}
+
+.why-page .vp-doc {
+  counter-reset: principle;
+}
+
+.why-page .vp-doc h2 ~ p {
+  position: relative;
+  margin: 0;
+  padding: 14px 0 14px 52px;
+  counter-increment: principle;
+}
+
+.why-page .vp-doc h2 ~ p::before {
+  content: counter(principle, decimal-leading-zero);
+  position: absolute;
+  top: 17px;
+  left: 0;
+  color: var(--vp-c-text-3);
+  font: 500 0.8rem/1.5 var(--vp-font-family-mono);
+}
+
+.why-page .vp-doc h2 ~ p > strong:first-child,
+.releases-page .vp-doc li > strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--vp-c-text-1);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.why-page .vp-doc h2 ~ p > strong:first-child + br,
+.entries-page .vp-doc p > strong:first-child + br,
+.releases-page .vp-doc li > strong + br {
+  display: none;
+}
+
+.releases-page .vp-doc li {
+  margin: 14px 0;
+}
+
+.entries-page .vp-doc p:has(> strong:first-child) {
+  margin: 0;
+  padding: 14px 0;
+}
+
+.entries-page .vp-doc p > strong:first-child {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--vp-c-text-1);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.page-headings {
+  margin: 2px 0 8px;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--vp-c-divider);
+  list-style: none;
+}
+
+.page-headings li.level-3 {
+  padding-left: 12px;
+}
+
+.page-headings a {
+  display: block;
+  padding: 3px 0;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 20px;
+  transition: color 0.25s;
+}
+
+.page-headings a:hover,
+.page-headings li.active > a {
+  color: var(--vp-c-brand-1);
+}
+
+.vp-doc .mermaid[role="button"] {
+  position: relative;
+  padding-top: 40px;
+  cursor: zoom-in;
+}
+
+.vp-doc .mermaid[role="button"]::after {
+  content: "⤢";
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg);
+  color: var(--vp-c-text-2);
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.vp-doc .mermaid[role="button"]:hover::after,
+.vp-doc .mermaid[role="button"]:focus-visible::after {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .vp-doc .mermaid[role="button"]::after {
+    opacity: 1;
+  }
+}
+
+.diagram-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  background: var(--vp-c-bg);
+  cursor: grab;
+  touch-action: none;
+}
+
+.diagram-viewer:active {
+  cursor: grabbing;
+}
+
+.diagram-viewer-stage {
+  position: absolute;
+  inset: 56px 24px;
+  transform-origin: center;
+}
+
+.diagram-viewer-close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}

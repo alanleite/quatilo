@@ -1,0 +1,245 @@
+/* Copied from Quatilo's design-system styles (components), trimmed to the pieces this app uses. */
+/* Foundation components. Panels have no border: elevation comes from --cz-shadow-*. */
+.cz-ui .cz-card {
+  background: var(--cz-surface);
+  border: 0;
+  border-radius: 11px;
+  padding: 23px;
+  box-shadow: var(--cz-shadow-1);
+}
+
+.cz-ui .cz-card__heading {
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  color: var(--cz-ink);
+  margin-bottom: var(--cz-space-3);
+}
+
+.cz-ui .cz-feedback {
+  display: flex;
+  gap: 12px;
+  background: var(--cz-feedback-bg);
+  border-radius: 10px;
+  padding: 17px;
+  color: var(--cz-feedback-title);
+}
+
+.cz-ui .cz-feedback__mark {
+  color: var(--cz-feedback-mark);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.cz-ui .cz-feedback__title {
+  font-size: 12px;
+  color: var(--cz-feedback-title);
+}
+
+.cz-ui .cz-feedback__note {
+  margin: 4px 0 0;
+  color: var(--cz-muted);
+  font-size: 0.875em;
+}
+.cz-ui .cz-feedback__body {
+  font-size: 12px;
+  line-height: 1.65;
+  margin-top: 5px;
+  color: var(--cz-feedback-text);
+}
+
+.cz-ui .cz-feedback__action {
+  margin-top: 12px;
+}
+
+.cz-ui .cz-feedback--confirmed {
+  background: var(--cz-feedback-confirmed-bg);
+}
+
+.cz-ui .cz-feedback--confirmed .cz-feedback__mark,
+.cz-ui .cz-feedback--confirmed .cz-feedback__title {
+  color: var(--cz-feedback-confirmed-title);
+}
+
+.cz-ui .cz-feedback--confirmed .cz-feedback__body {
+  color: var(--cz-feedback-confirmed-text);
+}
+
+.cz-ui .cz-field {
+  display: grid;
+  gap: 8px;
+}
+
+.cz-ui .cz-field__label {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--cz-ink);
+}
+
+.cz-ui .cz-field__optional {
+  font-weight: 400;
+  color: var(--cz-faint);
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+.cz-ui .cz-field__help {
+  font-size: 11px;
+  color: var(--cz-faint);
+}
+
+.cz-ui .cz-field__error {
+  font-size: 12px;
+  color: var(--cz-red-fg);
+}
+
+.cz-ui .cz-input,
+.cz-ui .cz-textarea {
+  width: 100%;
+  border: 1px solid var(--cz-input-line);
+  border-radius: 9px;
+  background: var(--cz-surface);
+  color: var(--cz-ink);
+  padding: 12px 14px;
+  line-height: 1.55;
+}
+
+.cz-ui .cz-textarea {
+  min-height: 80px;
+  resize: vertical;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cz-ui .cz-input::placeholder,
+.cz-ui .cz-textarea::placeholder {
+  color: var(--cz-placeholder);
+}
+
+.cz-ui .cz-input:disabled,
+.cz-ui .cz-textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cz-ui .cz-input[aria-invalid="true"],
+.cz-ui .cz-textarea[aria-invalid="true"] {
+  border-color: var(--cz-red-fg);
+}
+
+/* Copied from Quatilo's design system for the cycle's screens
+   (specs/014-app-cycle-view): SegmentedBar, InitiativeGroup and InitiativeRow. */
+.cz-ui .cz-segmented {
+  display: flex;
+  gap: 4px;
+}
+.cz-ui .cz-segmented__segment {
+  display: block;
+  flex: 1;
+  min-width: 12px;
+  max-width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cz-segment-off);
+}
+.cz-ui .cz-segmented__segment--on {
+  background: var(--cz-accent-bar);
+}
+.cz-ui .cz-init-group {
+  margin-top: 34px;
+}
+.cz-ui .cz-init-group__header {
+  margin-bottom: 12px;
+}
+.cz-ui .cz-init-group__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cz-ui .cz-init-group__title {
+  font-size: 15px;
+  color: var(--cz-ink);
+}
+.cz-ui .cz-init-group__count {
+  font-size: 11px;
+  color: var(--cz-muted);
+  background: var(--cz-neutral-bg);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.cz-ui .cz-init-group__note {
+  font-size: 11px;
+  color: var(--cz-faint);
+  margin-left: 6px;
+}
+.cz-ui .cz-init-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  width: 100%;
+  text-align: left;
+  background: var(--cz-surface);
+  border: 0;
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 12px;
+  color: inherit;
+  font: inherit;
+  box-shadow: var(--cz-shadow-1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cz-ui .cz-init-row--interactive {
+    transition: box-shadow 0.12s;
+    cursor: pointer;
+  }
+}
+.cz-ui .cz-init-row--interactive:hover {
+  box-shadow: var(--cz-shadow-2);
+}
+.cz-ui .cz-init-row__main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+}
+.cz-ui .cz-init-row__title {
+  font-size: 14px;
+  color: var(--cz-ink);
+  overflow-wrap: anywhere;
+}
+.cz-ui .cz-init-row__summary {
+  font-size: 12px;
+  color: var(--cz-text);
+  overflow-wrap: anywhere;
+}
+.cz-ui .cz-init-row__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-end;
+  flex: none;
+  min-width: 250px;
+}
+.cz-ui .cz-init-row__stage-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cz-accent-ink);
+}
+.cz-ui .cz-init-row__detail {
+  font-size: 11px;
+  color: var(--cz-faint);
+}
+@media (max-width: 900px) {
+  .cz-ui .cz-init-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cz-ui .cz-init-row__stage {
+    align-items: flex-start;
+    min-width: 0;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "permission": {
+    "edit": "allow",
+    "bash": "allow"
+  },
+  "provider": {
+    "openrouter": {
+      "options": {
+        "apiKey": "{file:/run/secrets/ai-providers/openrouter}"
+      }
+    },
+    "opencode-go": {
+      "options": {
+        "apiKey": "{file:/run/secrets/ai-providers/opencode-go}"
+      }
+    }
+  }
+}

@@ -1,0 +1,96 @@
+# The first stage of the bet cycle: people register what they see before
+# any AI writes, then AI frames it as a bet card and may ask questions.
+version: 1
+id: idea
+name: Idea
+title:
+  step: register
+  field: title
+steps:
+  - id: register
+    name: Register the idea
+    skills:
+      revision: structure-idea
+    fields:
+      - name: title
+        component: text
+        props: { label: Title }
+        readOnly: true
+      - name: seen
+        component: textarea
+        props:
+          label: What do you see happening?
+          placeholder: The problem or the opportunity, in your own words
+        required: true
+      - name: who
+        component: textarea
+        props:
+          label: "Who has this problem?"
+          placeholder: "The people it affects and how many, if you know"
+        required: true
+      - name: evidence
+        component: textarea
+        props:
+          label: "What evidence do you have?"
+          placeholder: "Data, conversations, tickets; leave empty if none yet"
+      - name: evidence-strength
+        component: text
+        props:
+          label: "How strong is it: opinion, existing data, user conversations, test or experiment"
+    rule:
+      minPeople: 1
+      roles: [product]
+  - id: frame
+    name: Frame the bet
+    skills:
+      start: frame-bet
+      revision: revise-bet-card
+    fields:
+      - name: problem
+        component: textarea
+        props: { label: Problem }
+        readOnly: true
+        required: true
+      - name: who
+        component: textarea
+        props: { label: Who has it }
+        readOnly: true
+        required: true
+      - name: evidence
+        component: textarea
+        props: { label: Evidence and its strength }
+        readOnly: true
+        required: true
+      - name: we-believe
+        component: textarea
+        props: { label: We believe }
+        readOnly: true
+        required: true
+      - name: will-result-in
+        component: textarea
+        props: { label: Will result in }
+        readOnly: true
+        required: true
+      - name: we-will-know-when
+        component: textarea
+        props: { label: We will know when }
+        readOnly: true
+        required: true
+      - name: riskiest-assumption
+        component: textarea
+        props: { label: Riskiest assumption }
+        readOnly: true
+        required: true
+      - name: appetite
+        component: text
+        props: { label: Appetite }
+        readOnly: true
+        required: true
+      - name: non-goals
+        component: textarea
+        props: { label: Non-goals }
+        readOnly: true
+        required: true
+    rule:
+      minPeople: 1
+      roles: [product]

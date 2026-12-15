@@ -1,0 +1,8 @@
+# Data model: Durable launch with protection
+
+- **Launch identity**: execution run ID, artifact, admission order and frozen approval. It has an optional area until approved content is verified. An admission is unique and replay is idempotent.
+- **Schedule and area**: stage (`queued`, `starting`, `observing`, `held`, `awaiting-comparison`, `protecting`, or terminal), area and service, confirmed exposure start, minimum window end, next due check and last verified window. Durable order comes from the fact position, never the wall clock. A nonqueued, nonterminal launch owns its area, its flag in its environment and its experiment in the workspace-selected provider.
+- **Protection evidence**: window, check identity, metric, declared group or service-wide, timing, finite value, sample and anomaly outcome or safe refusal category. A group's answer never stands for a missing sibling.
+- **Effect**: stable launch-local key and operation ID, exact provider request and last confirmed result or uncertainty. A missing result permits observation, not blind reissue. Flag off, experiment end and alert retain their own outcomes.
+- **Decision**: a request identity with launch, reason and actions; the person's answer names that request, actor, action, roles held and note. The admitting execution's current workspace restart roles govern both authorization checks. An accepted or superseded request is not current. A service reversal handoff stays held under a fresh request until a valid recheck or confirmed disable; it does not claim the deployment changed.
+- **Public launch view**: identifiers, current stage, timing, allowlisted readings, protective outcomes and permitted decision actions. No content hash, provider configuration generation, raw error or secret.

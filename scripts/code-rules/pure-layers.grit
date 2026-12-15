@@ -1,0 +1,23 @@
+// Applies to src/domain and src/app of every workspace (biome.json overrides).
+// Time, randomness and the runtime enter these layers as data or through
+// ports; the globals that reach them directly (process, Bun, fetch, timers,
+// console...) are denied by noRestrictedGlobals in the same override.
+language js
+
+or {
+  `Date.now` as $node where {
+    register_diagnostic(span=$node, message="pure-clock: `Date.now` reads the clock. Take the time as a parameter; only adapters and main.ts read the clock.")
+  },
+  or { `new Date()`, `new Date` } as $node where {
+    register_diagnostic(span=$node, message="pure-clock: `new Date()` without an argument reads the clock. Take the time as a parameter; only adapters and main.ts read the clock.")
+  },
+  `Math.random` as $node where {
+    register_diagnostic(span=$node, message="pure-random: `Math.random` is randomness. Take the random value or identifier as a parameter; only adapters and main.ts create them.")
+  },
+  JsImportMetaExpression() as $node where {
+    register_diagnostic(span=$node, message="pure-import-meta: `import.meta` reads the runtime. Pass paths and flags as parameters from main.ts or an adapter.")
+  },
+  JsImportCallExpression() as $node where {
+    register_diagnostic(span=$node, message="pure-dynamic-import: dynamic `import()` loads code at run time. Use a static import, or load it in an adapter.")
+  }
+}

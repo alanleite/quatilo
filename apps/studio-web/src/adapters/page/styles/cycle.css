@@ -1,0 +1,450 @@
+/* The cycle's own pieces (specs/014-app-cycle-view): the stage cards, the
+   journey, the board, the meter and How it works, built from the design
+   system's tokens as the mockups draw them. */
+
+.cz-ui .app-page--wide {
+  max-width: 1220px;
+}
+.cz-ui .app-page--board {
+  max-width: 1400px;
+}
+.cz-ui .app-primary {
+  flex-basis: 100%;
+  margin-top: 18px;
+}
+.cz-ui .app-primary .cz-button {
+  width: 100%;
+  justify-content: center;
+}
+.cz-ui .cz-shell__brand {
+  flex-wrap: wrap;
+}
+.cz-ui .app-shell-notice {
+  padding: 20px clamp(20px, 5vw, 80px) 0;
+}
+.cz-ui .app-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.cz-ui .app-nav b {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--cz-muted);
+  background: var(--cz-neutral-bg);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.cz-ui .app-nav--coming {
+  font-size: 11px;
+  color: var(--cz-blue-fg);
+}
+.cz-ui .app-h {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 38px 0 4px;
+  font-size: 16px;
+  color: var(--cz-ink);
+}
+.cz-ui .app-h small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--cz-muted);
+}
+.cz-ui .app-mark {
+  display: inline-flex;
+}
+.cz-ui .app-mark .cz-tag {
+  font-size: 10px;
+}
+
+/* The cycle now */
+.cz-ui .app-cycle {
+  display: flex;
+  align-items: stretch;
+  margin-top: 22px;
+}
+.cz-ui .app-cycle > .app-stage {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.cz-ui .app-arrow {
+  align-self: center;
+  padding: 0 8px;
+  color: var(--cz-faint);
+  font-size: 18px;
+}
+.cz-ui .app-stage {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--cz-surface);
+  box-shadow: var(--cz-shadow-1);
+  border: 1px solid transparent;
+}
+.cz-ui .app-stage strong,
+.cz-ui .app-stage .app-stage__title {
+  text-decoration: none;
+}
+.cz-ui .app-stage strong,
+.cz-ui .app-stage__title {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--cz-ink);
+  text-align: left;
+}
+.cz-ui .app-big {
+  font-size: 26px;
+  font-weight: 750;
+  color: var(--cz-ink);
+  letter-spacing: -0.02em;
+}
+.cz-ui .app-stage small {
+  font-size: 12px;
+  color: var(--cz-muted);
+  line-height: 1.45;
+}
+.cz-ui .app-stage ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--cz-ink-soft);
+}
+.cz-ui .app-stage li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cz-ui .app-stage--coming {
+  background: var(--cz-surface-sunken);
+  box-shadow: none;
+  border: 1px dashed var(--cz-input-line);
+}
+
+/* An artifact's journey */
+.cz-ui .app-journey {
+  list-style: none;
+  margin: 18px 0 6px;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+}
+.cz-ui .app-journey li {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.cz-ui .app-journey__card {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 13px 13px 12px;
+  border-radius: 12px;
+  background: var(--cz-surface);
+  box-shadow: var(--cz-shadow-1);
+  border: 1px solid transparent;
+  min-width: 0;
+}
+.cz-ui .app-journey__card strong {
+  font-size: 14px;
+  color: var(--cz-ink);
+}
+.cz-ui .app-journey__card small {
+  font-size: 11.5px;
+  color: var(--cz-muted);
+  line-height: 1.45;
+}
+.cz-ui .app-journey__flow {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cz-faint);
+  font-weight: 700;
+}
+.cz-ui .app-journey__card--current {
+  border-color: var(--cz-accent-line);
+  box-shadow: 0 0 0 3px var(--cz-accent-soft);
+}
+.cz-ui .app-journey__card--off {
+  background: var(--cz-surface-sunken);
+  box-shadow: none;
+}
+.cz-ui .app-next {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 34px;
+}
+.cz-ui .app-next__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--cz-ink);
+}
+.cz-ui .app-reactions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--cz-ink-soft);
+}
+.cz-ui .app-latest {
+  margin-top: 26px;
+}
+.cz-ui .app-kv {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.cz-ui .app-kv dt {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cz-faint);
+  font-weight: 700;
+}
+.cz-ui .app-kv dd {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--cz-ink);
+  white-space: pre-wrap;
+}
+.cz-ui .app-others {
+  margin-top: 26px;
+}
+
+/* Boards */
+.cz-ui .app-board {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 4), minmax(140px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.cz-ui .app-card .app-link,
+.cz-ui .app-journey__card .app-link {
+  text-align: left;
+  text-decoration: none;
+  color: var(--cz-ink);
+}
+.cz-ui .app-card .app-link:hover,
+.cz-ui .app-journey__card .app-link:hover {
+  text-decoration: underline;
+}
+.cz-ui .app-card .app-card__more {
+  color: var(--cz-accent-ink);
+}
+.cz-ui .app-next--inline {
+  display: none;
+}
+.cz-ui .app-col {
+  background: var(--cz-surface-sunken);
+  border-radius: 13px;
+  padding: 11px;
+  display: grid;
+  gap: 10px;
+}
+.cz-ui .app-col__head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 2px 4px;
+  flex-wrap: wrap;
+}
+.cz-ui .app-col__head h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cz-ink);
+}
+.cz-ui .app-col__head span {
+  font-size: 11px;
+  color: var(--cz-muted);
+  background: var(--cz-surface);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.cz-ui .app-col__head small {
+  flex-basis: 100%;
+  font-size: 10px;
+  color: var(--cz-faint);
+}
+.cz-ui .app-col__empty {
+  margin: 0;
+  padding: 0 4px 4px;
+  font-size: 11.5px;
+  color: var(--cz-faint);
+}
+.cz-ui .app-col .cz-card {
+  padding: 12px 13px;
+  margin: 0;
+}
+.cz-ui .app-card .cz-card__heading {
+  font-size: 13px;
+  margin: 0 0 7px;
+}
+.cz-ui .app-card__body {
+  display: grid;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--cz-text);
+}
+.cz-ui .app-card__body p {
+  margin: 0;
+  line-height: 1.45;
+}
+.cz-ui .app-card__more {
+  justify-self: start;
+  font-size: 11px;
+}
+
+/* The thin-spec meter */
+.cz-ui .app-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--cz-green-bg);
+  color: var(--cz-green-fg);
+  font-size: 12.5px;
+  margin-top: 16px;
+}
+.cz-ui .app-meter strong {
+  font-size: 13px;
+}
+.cz-ui .app-meter--long {
+  background: var(--cz-amber-bg);
+  color: var(--cz-amber-fg);
+}
+
+/* How it works */
+.cz-ui .app-flowmap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.cz-ui .app-flowmap span {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--cz-surface);
+  box-shadow: var(--cz-shadow-1);
+  font-size: 12.5px;
+  color: var(--cz-ink);
+}
+.cz-ui .app-flowmap code {
+  font-family: var(--cz-font-mono);
+  font-size: 11px;
+  color: var(--cz-accent-ink);
+}
+.cz-ui .app-flowmap i {
+  font-style: normal;
+  color: var(--cz-faint);
+}
+.cz-ui .app-flowmap__other {
+  margin-left: 12px;
+}
+.cz-ui .app-table {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+.cz-ui .app-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.cz-ui .app-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cz-muted);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--cz-line);
+}
+.cz-ui .app-table td {
+  padding: 10px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--cz-line);
+  color: var(--cz-ink-soft);
+}
+.cz-ui .app-table td small,
+.cz-ui .app-steps small {
+  display: block;
+  font-size: 11px;
+  color: var(--cz-faint);
+  margin-top: 2px;
+}
+.cz-ui .app-table code,
+.cz-ui .app-steps code {
+  font-family: var(--cz-font-mono);
+  font-size: 11px;
+  background: var(--cz-neutral-bg);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.cz-ui .app-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cz-ui .app-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 26px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .cz-ui .app-primary {
+    flex-basis: auto;
+    margin: 0;
+  }
+  .cz-ui .app-primary .cz-button {
+    width: auto;
+    white-space: nowrap;
+  }
+  .cz-ui .cz-shell__brand {
+    flex-wrap: nowrap;
+  }
+  .cz-ui .cz-nav-item:disabled {
+    display: none;
+  }
+  .cz-ui .app-cycle,
+  .cz-ui .app-journey {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .cz-ui .app-cycle .app-arrow,
+  .cz-ui .app-journey .app-arrow {
+    display: none;
+  }
+  .cz-ui .app-board,
+  .cz-ui .app-two {
+    grid-template-columns: 1fr;
+  }
+  .cz-ui .app-next--inline {
+    display: grid;
+    margin: 18px 0 0;
+  }
+  .cz-ui .app-next--side {
+    display: none;
+  }
+}

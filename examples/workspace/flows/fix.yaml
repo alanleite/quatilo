@@ -1,0 +1,68 @@
+# The fast lane for a bug: no bet, but still a metric. A person describes
+# the bug, AI plans the fix, an engineer approves it.
+version: 1
+id: fix
+name: Fix
+steps:
+  - id: describe
+    name: Describe the bug
+    skills:
+      revision: structure-fix
+    fields:
+      - name: what-happens
+        component: textarea
+        props:
+          label: "What happens, and what should happen instead"
+        required: true
+      - name: where
+        component: textarea
+        props:
+          label: "Where it happens, and how to reproduce it"
+        required: true
+      - name: metric
+        component: text
+        props:
+          label: "The metric that shows the bug, such as an error rate"
+        required: true
+    rule:
+      minPeople: 1
+  - id: plan
+    name: Plan the fix
+    skills:
+      start: plan-fix
+      revision: revise-fix-plan
+    fields:
+      - name: cause
+        component: textarea
+        props: { label: Likely cause }
+        readOnly: true
+        required: true
+      - name: fix
+        component: textarea
+        props: { label: Fix }
+        readOnly: true
+        required: true
+      - name: metric
+        component: textarea
+        props:
+          label: "Metric, and the value that shows the fix worked"
+        readOnly: true
+        required: true
+      - name: rollback
+        component: textarea
+        props: { label: How to roll it back }
+        readOnly: true
+        required: true
+      - name: services
+        component: textarea
+        props: { label: Services it touches }
+        readOnly: true
+        required: true
+      - name: risk-flags
+        component: textarea
+        props: { label: Risk flags }
+        readOnly: true
+        required: true
+    rule:
+      minPeople: 1
+      roles: [engineering]

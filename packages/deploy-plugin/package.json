@@ -1,0 +1,22 @@
+{
+  "name": "@quatilo/deploy-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "quatilo": {
+    "capability": "deploy",
+    "version": 1,
+    "variables": [
+      "DEPLOY_STATE_DIR"
+    ],
+    "entry": "src/main.ts"
+  },
+  "devDependencies": {
+    "@quatilo/contracts": "workspace:*",
+    "@types/bun": "1.4.5"
+  }
+}

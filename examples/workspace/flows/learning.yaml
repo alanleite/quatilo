@@ -1,0 +1,43 @@
+# The fourth stage of the bet cycle: people record the measured result and
+# their own reading first; a revision request asks AI for the reading,
+# against the thresholds the spec froze. With no start skill, the first
+# version is the form; its reading fields are optional because only the
+# revision skill fills them.
+version: 1
+id: learning
+name: Learning
+requires: [change]
+steps:
+  - id: read
+    name: Read the result
+    skills:
+      revision: read-result
+    fields:
+      - name: measured-result
+        component: textarea
+        props:
+          label: "Measured result: the primary metric and each guardrail, and over which window"
+      - name: own-reading
+        component: textarea
+        props:
+          label: "Your own reading of the result, before AI writes its reading"
+      - name: outcome
+        component: text
+        props:
+          label: "Outcome against the threshold: confirmed, refuted or inconclusive"
+        readOnly: true
+      - name: reading
+        component: textarea
+        props: { label: Reading }
+        readOnly: true
+      - name: what-changes
+        component: textarea
+        props: { label: What changes because of it }
+        readOnly: true
+      - name: next-bets
+        component: textarea
+        props: { label: Next bets }
+        readOnly: true
+    rule:
+      minPeople: 1
+      roles: [product]

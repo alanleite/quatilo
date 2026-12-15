@@ -1,0 +1,11 @@
+# An example service; replace the repository with one of the company's.
+version: 1
+id: api
+repository: https://github.com/example-company/api.git
+branch: main
+launchGuardrail:
+  metric: api-errors
+  minimumSample: 100
+  anomalyRules: []
+  worseWhen: higher
+  limit: 0.02

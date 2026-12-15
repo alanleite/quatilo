@@ -1,0 +1,19 @@
+{
+  "name": "@quatilo/orchestrator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@quatilo/content-store": "workspace:*",
+    "@quatilo/contracts": "workspace:*",
+    "@quatilo/fact-log": "workspace:*",
+    "@quatilo/github-auth": "workspace:*",
+    "@quatilo/work-queue": "workspace:*",
+    "js-yaml": "5.5.1",
+    "postgres": "4.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  }
+}

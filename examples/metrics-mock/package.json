@@ -1,0 +1,13 @@
+{
+  "name": "quatilo-metrics-mock",
+  "version": "1.0.0",
+  "type": "module",
+  "quatilo": {
+    "capability": "metrics",
+    "version": 1,
+    "variables": [
+      "METRICS_MOCK_SCENARIO"
+    ],
+    "entry": "index.js"
+  }
+}

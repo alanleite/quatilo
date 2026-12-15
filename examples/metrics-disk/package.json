@@ -1,0 +1,13 @@
+{
+  "name": "quatilo-metrics-disk",
+  "version": "1.0.0",
+  "type": "module",
+  "quatilo": {
+    "capability": "metrics",
+    "version": 1,
+    "variables": [
+      "METRICS_SCENARIO_FILE"
+    ],
+    "entry": "index.js"
+  }
+}

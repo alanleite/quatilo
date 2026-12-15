@@ -1,0 +1,15 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # vitepress-plugin-mermaid declares support only for mermaid 10 || 11,
+      # and mermaid 12's default layout clips labels in the artifacts diagram.
+      - dependency-name: mermaid
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

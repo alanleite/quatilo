@@ -1,0 +1,24 @@
+# Implement the approved plan, validate it with the project's own tests, and
+# merge the pull requests in the order of the services' dependencies.
+version: 1
+id: implement
+name: Implement the approved plan
+rollout: { flow: change, step: spec }
+restart:
+  roles: [engineering]
+steps:
+  - id: implement
+    session:
+      skill: implement-plan
+      contextLimit: 200000
+      timeoutSeconds: 1800
+  - id: validate
+    session:
+      skill: validate-change
+      contextLimit: 200000
+      timeoutSeconds: 1800
+    onFail: { backTo: implement, max: 3 }
+  - id: merge
+    merge:
+      waitMinutes: 60
+    onFail: { backTo: implement }

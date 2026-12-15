@@ -1,0 +1,13 @@
+version: 1
+id: feedback
+name: Feedback
+steps:
+  - id: record
+    name: Record feedback
+    fields:
+      - name: feedback
+        component: textarea
+        props: { label: What feedback did you receive? }
+        required: true
+    rule:
+      minPeople: 1

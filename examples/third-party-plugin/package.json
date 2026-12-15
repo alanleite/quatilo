@@ -1,0 +1,11 @@
+{
+  "name": "example-company-metrics",
+  "version": "1.0.0",
+  "type": "module",
+  "quatilo": {
+    "capability": "metrics",
+    "version": 1,
+    "variables": [],
+    "entry": "index.js"
+  }
+}

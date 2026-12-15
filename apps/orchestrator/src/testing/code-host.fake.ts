@@ -1,0 +1,313 @@
+// The in-memory code host: pull requests a test opens and changes through
+// its control, with GitHub's rules for repositories and the token. The local
+// stand-in of GitHub's API in the integration tests serves the same state,
+// so the GitHub adapter passes the same contract suite.
+import type { MergeMethod } from "@quatilo/contracts";
+import { githubProblems } from "../domain/github.ts";
+import type { Check, PullRequest } from "../domain/merge.ts";
+import { tokenVariable } from "../domain/workspace.ts";
+import type { CodeHost } from "../ports.ts";
+
+export type FakePull = {
+  repository: string;
+  number: number;
+  branch: string;
+  base: string;
+  head: string;
+  state: "open" | "closed" | "merged";
+  mergeCommit: string | null;
+  mergeable: boolean | null;
+  behind: boolean;
+  blocked: boolean;
+  review: PullRequest["review"];
+  checks: Check[];
+};
+
+export type CodeHostControl = Readonly<{
+  token: () => string | null;
+  setToken: (token: string | null) => void;
+  /** Opens a pull request from the branch to the base, mergeable with no check, and returns its number. */
+  open: (
+    repository: string,
+    input: Readonly<{ branch: string; base: string; head: string }>,
+  ) => number;
+  pull: (repository: string, number: number) => FakePull | undefined;
+  pulls: () => readonly FakePull[];
+  patch: (
+    repository: string,
+    number: number,
+    change: Partial<FakePull>,
+  ) => void;
+  /** The code host cannot be reached while down. */
+  setDown: (down: boolean) => void;
+  isDown: () => boolean;
+  /** The next merge happens but its answer is lost. */
+  loseNextMerge: () => void;
+  /** The next merge is refused with this reason. */
+  refuseNextMerge: (reason: string) => void;
+  /** Every merge in the repository is refused with this reason, until null. */
+  refuseMergesIn: (repository: string, reason: string | null) => void;
+  allowMergeMethods: (
+    repository: string,
+    methods: readonly MergeMethod[],
+  ) => void;
+  allowedMergeMethods: (repository: string) => readonly MergeMethod[];
+  /** Called on each merge; its answer is the merge commit. */
+  onMerge: (hook: (pull: FakePull) => string) => void;
+  /** Every merge, in order. */
+  merges: () => readonly Readonly<{
+    repository: string;
+    number: number;
+    commit: string;
+    method?: MergeMethod;
+  }>[];
+  /** Every call the port received, by name. */
+  calls: () => readonly string[];
+  /** What the GitHub routes do, shared by the fake and the stand-in. */
+  apply: Readonly<{
+    merge: (
+      repository: string,
+      number: number,
+      head: string,
+      method?: MergeMethod,
+    ) =>
+      | Readonly<{ merged: string }>
+      | Readonly<{ refused: string }>
+      | Readonly<{ lost: string }>;
+    update: (
+      repository: string,
+      number: number,
+      head: string,
+    ) => "updated" | Readonly<{ refused: string }>;
+  }>;
+}>;
+
+export type FakeCodeHost = Readonly<{
+  host: CodeHost;
+  control: CodeHostControl;
+}>;
+
+const toPullRequest = (p: FakePull, url: string): PullRequest => ({
+  number: p.number,
+  url,
+  head: p.head,
+  state: p.state,
+  mergeCommit: p.state === "merged" ? p.mergeCommit : null,
+  mergeable: p.state === "open" ? p.mergeable : null,
+  behind: p.state === "open" && p.behind,
+  blocked: p.state === "open" && p.blocked,
+  review: p.review,
+  checks: p.checks.map((c) => ({ ...c })),
+});
+
+export const pullUrl = (repository: string, number: number) =>
+  `${repository.replace(/\.git$/, "")}/pull/${number}`;
+
+export function createFakeCodeHost(
+  token: string | null = "fake-token",
+): FakeCodeHost {
+  let current = token;
+  let down = false;
+  let lose = false;
+  let refuse: string | null = null;
+  const refusing = new Map<string, string>();
+  const methodsByRepo = new Map<string, readonly MergeMethod[]>();
+  const methods = (repository: string): readonly MergeMethod[] =>
+    methodsByRepo.get(repository) ?? ["merge", "squash", "rebase"];
+  let hook: (pull: FakePull) => string = (p) =>
+    `merge-${p.repository
+      .split("/")
+      .at(-1)
+      ?.replace(/\.git$/, "")}-${p.number}`;
+  const pulls: FakePull[] = [];
+  const merges: ReturnType<CodeHostControl["merges"]>[number][] = [];
+  const calls: string[] = [];
+  const find = (repository: string, number: number) =>
+    pulls.find((p) => p.repository === repository && p.number === number);
+
+  const apply: CodeHostControl["apply"] = {
+    merge(repository, number, head, method) {
+      const p = find(repository, number);
+      if (p === undefined) return { refused: "no such pull request" };
+      const always = refusing.get(repository);
+      if (always !== undefined) return { refused: always };
+      if (refuse !== null) {
+        const reason = refuse;
+        refuse = null;
+        return { refused: reason };
+      }
+      if (p.state !== "open")
+        return { refused: "the pull request is not open" };
+      if (p.head !== head) return { refused: "the head moved" };
+      if (method !== undefined && !methods(repository).includes(method))
+        return { refused: "merge method disabled" };
+      if (p.mergeable !== true || p.blocked)
+        return { refused: "the pull request is not mergeable" };
+      const commit = hook(p);
+      p.state = "merged";
+      p.mergeCommit = commit;
+      merges.push({
+        repository,
+        number,
+        commit,
+        ...(method === undefined ? {} : { method }),
+      });
+      if (lose) {
+        lose = false;
+        return { lost: "the answer was lost" };
+      }
+      return { merged: commit };
+    },
+    update(repository, number, head) {
+      const p = find(repository, number);
+      if (p === undefined || p.state !== "open")
+        return { refused: "the pull request is not open" };
+      if (p.head !== head) return { refused: "the head moved" };
+      if (!p.behind) return { refused: "the branch is not behind" };
+      p.behind = false;
+      p.head = `${p.head}-updated`;
+      return "updated";
+    },
+  };
+
+  const control: CodeHostControl = {
+    token: () => current,
+    setToken: (t) => {
+      current = t;
+    },
+    open(repository, input) {
+      const number =
+        pulls.filter((p) => p.repository === repository).length + 1;
+      pulls.push({
+        repository,
+        number,
+        branch: input.branch,
+        base: input.base,
+        head: input.head,
+        state: "open",
+        mergeCommit: null,
+        mergeable: true,
+        behind: false,
+        blocked: false,
+        review: null,
+        checks: [],
+      });
+      return number;
+    },
+    pull: (repository, number) => {
+      const p = find(repository, number);
+      return p === undefined ? undefined : structuredClone(p);
+    },
+    pulls: () => structuredClone(pulls),
+    patch(repository, number, change) {
+      const p = find(repository, number);
+      if (p === undefined)
+        throw new Error(`no pull request ${repository} #${number}`);
+      Object.assign(p, change);
+    },
+    setDown: (d) => {
+      down = d;
+    },
+    isDown: () => down,
+    loseNextMerge: () => {
+      lose = true;
+    },
+    refuseNextMerge: (reason) => {
+      refuse = reason;
+    },
+    refuseMergesIn: (repository, reason) => {
+      if (reason === null) refusing.delete(repository);
+      else refusing.set(repository, reason);
+    },
+    allowMergeMethods: (repository, allowed) => {
+      methodsByRepo.set(repository, allowed);
+    },
+    allowedMergeMethods: methods,
+    onMerge: (h) => {
+      hook = h;
+    },
+    merges: () => [...merges],
+    calls: () => [...calls],
+    apply,
+  };
+
+  const unreachable = { unreachable: "the code host does not answer" };
+  const host: CodeHost = {
+    async problems(repositories) {
+      calls.push("problems");
+      return githubProblems(current, repositories, tokenVariable);
+    },
+    async findOpen(repository, branch, base) {
+      calls.push("findOpen");
+      if (down) return unreachable;
+      const p = pulls.find(
+        (x) =>
+          x.repository === repository &&
+          x.branch === branch &&
+          x.base === base &&
+          x.state === "open",
+      );
+      return p === undefined
+        ? null
+        : toPullRequest(p, pullUrl(repository, p.number));
+    },
+    async discover(repository, branch, base) {
+      calls.push("discover");
+      if (down) return unreachable;
+      const listed = pulls.filter(
+        (p) =>
+          p.repository === repository && p.branch === branch && p.base === base,
+      );
+      if (listed.length >= 100)
+        return { unreachable: "the pull request list may be incomplete" };
+      const matching = listed.filter((p) => p.state !== "closed");
+      if (matching.length > 1)
+        return { unreachable: "more than one matching pull request" };
+      const p = matching[0];
+      if (p?.state === "merged" && !p.mergeCommit)
+        return { unreachable: "the merged pull request has no merge commit" };
+      return p === undefined
+        ? null
+        : toPullRequest(p, pullUrl(repository, p.number));
+    },
+    async read(repository, number) {
+      calls.push("read");
+      if (down) return unreachable;
+      const p = find(repository, number);
+      return p === undefined
+        ? { unreachable: `no pull request #${number}` }
+        : toPullRequest(p, pullUrl(repository, number));
+    },
+    async updateBranch(repository, number, head) {
+      calls.push("updateBranch");
+      if (down) return unreachable;
+      return apply.update(repository, number, head);
+    },
+    async merge(repository, number, head, policy) {
+      calls.push("merge");
+      if (policy !== undefined) {
+        if (down)
+          return {
+            refused: "GitHub repository merge settings could not be read",
+          };
+        if (!methods(repository).includes(policy.method))
+          return {
+            refused: `GitHub repository settings disallow ${policy.method}`,
+          };
+        const pull = find(repository, number);
+        if (pull?.base !== policy.base || pull.head !== head)
+          return {
+            refused:
+              "The pull request's target branch or head changed before merge",
+          };
+      }
+      if (down) return { unknown: "the code host does not answer" };
+      const answer = apply.merge(repository, number, head, policy?.method);
+      if ("lost" in answer) return { unknown: answer.lost };
+      if ("refused" in answer && answer.refused === "the head moved")
+        return { unknown: answer.refused };
+      return answer;
+    },
+  };
+  return { host, control };
+}

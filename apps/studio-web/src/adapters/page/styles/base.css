@@ -1,0 +1,70 @@
+/* Copied from Quatilo's design-system styles (base). */
+/* Scoped base: nothing here may touch an element outside `.cz-ui`. */
+.cz-ui {
+  font-family: var(--cz-font);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--cz-ink);
+  background: var(--cz-canvas);
+  font-synthesis: none;
+}
+
+.cz-ui *,
+.cz-ui *::before,
+.cz-ui *::after {
+  box-sizing: border-box;
+}
+
+.cz-ui :where(button, input, textarea) {
+  font: inherit;
+}
+
+.cz-ui :where(button) {
+  cursor: pointer;
+  border: 0;
+}
+
+.cz-ui :where(button:disabled) {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+/* Dark: a disabled control often carries information, so it is dimmed by color (AA), not by opacity. */
+.cz-ui[data-theme="dark"] button:disabled {
+  opacity: 1;
+  color: var(--cz-disabled-fg);
+}
+.cz-ui[data-theme="dark"] .cz-button--primary:disabled {
+  background: var(--cz-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--cz-input-line);
+}
+
+.cz-ui :where(p, h1, h2, h3) {
+  margin: 0;
+}
+
+.cz-ui :where(p) {
+  color: var(--cz-text);
+}
+
+.cz-ui[data-theme="dark"] a:focus-visible,
+.cz-ui :where(button, input, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--cz-focus);
+  outline-offset: 3px;
+}
+
+.cz-ui [hidden] {
+  display: none;
+}
+
+.cz-ui .cz-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

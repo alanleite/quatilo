@@ -1,0 +1,8 @@
+// Feature specs follow the Spec Kit templates, whose tables use compact
+// separator rows (|---|) under spaced headers. This file merges with the root
+// configuration and relaxes only that rule, only under specs/.
+{
+  "config": {
+    "MD060": false
+  }
+}

@@ -1,0 +1,74 @@
+# The second stage of the bet cycle: AI proposes the cheapest test of the
+# riskiest assumption; each person records what they observed and their own
+# verdict, unseen by the others while the version is open; only then does AI
+# consolidate the decision, which product and engineering approve.
+version: 1
+id: bet
+name: Bet
+requires: [idea]
+steps:
+  - id: evidence
+    name: Test the riskiest assumption
+    skills:
+      start: plan-evidence
+      revision: revise-evidence
+    fields:
+      - name: riskiest-assumption
+        component: textarea
+        props: { label: Riskiest assumption }
+        readOnly: true
+        required: true
+      - name: cheapest-test
+        component: textarea
+        props:
+          label: "Cheapest test, and the result that would support or refute the assumption"
+        readOnly: true
+        required: true
+      - name: materials
+        component: textarea
+        props: { label: Materials for the test }
+        readOnly: true
+        required: true
+      - name: observed
+        component: textarea
+        props: { label: "What you observed in the test, and what it means to you" }
+        required: true
+      - name: verdict
+        component: text
+        props:
+          label: "Your verdict: build, stop or reframe"
+        required: true
+    rule:
+      minPeople: 1
+      roles: [product, engineering]
+  - id: decision
+    name: Decide
+    skills:
+      start: consolidate-decision
+      revision: revise-decision
+    fields:
+      - name: evidence-vs-hypothesis
+        component: textarea
+        props: { label: The evidence against the hypothesis }
+        readOnly: true
+        required: true
+      - name: divergence
+        component: textarea
+        props: { label: Where the verdicts agree and diverge }
+        readOnly: true
+        required: true
+      - name: decision
+        component: text
+        props:
+          label: "The decision the verdicts support: build, stop or reframe"
+        readOnly: true
+        required: true
+      - name: rationale
+        component: textarea
+        props:
+          label: "Why, and what would change the decision"
+        readOnly: true
+        required: true
+    rule:
+      minPeople: 1
+      roles: [product, engineering]

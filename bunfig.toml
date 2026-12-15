@@ -1,0 +1,3 @@
+[test]
+# One database per test worker when scripts/test-database.ts starts several.
+preload = ["./scripts/test-worker-database.ts"]

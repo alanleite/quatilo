@@ -1,0 +1,8 @@
+# When people finish the change flow, whose plan they approved, run the
+# execution implement on the same artifact.
+version: 1
+id: implement-after-change
+on: flow-run.finished
+flow: change
+do:
+  - execute: implement

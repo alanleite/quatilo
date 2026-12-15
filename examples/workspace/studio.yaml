@@ -1,0 +1,8 @@
+# The limits of a round when its step declares none; the models a round uses
+# are in models.yaml.
+version: 1
+session:
+  contextLimit: 200000
+  timeoutSeconds: 900
+# What every round is told before its request; Studio adds no text of its own.
+instructions: round.md

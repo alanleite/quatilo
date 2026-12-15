@@ -1,0 +1,13 @@
+{
+  "name": "quatilo-alerts-disk-simulation",
+  "type": "module",
+  "quatilo": {
+    "capability": "alerts",
+    "version": 1,
+    "variables": [
+      "ALERTS_PATH",
+      "ALERTS_TIME"
+    ],
+    "entry": "index.js"
+  }
+}

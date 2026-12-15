@@ -1,0 +1,19 @@
+{
+  "name": "@quatilo/orchestrator-plugin-flags-mock",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "quatilo": {
+    "capability": "flags",
+    "version": 1,
+    "variables": [
+      "QUATILO_FLAGS_MOCK_STATE"
+    ],
+    "entry": "src/main.ts"
+  },
+  "dependencies": {
+    "@quatilo/contracts": "workspace:*"
+  }
+}

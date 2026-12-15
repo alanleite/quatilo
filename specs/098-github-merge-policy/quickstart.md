@@ -1,0 +1,3 @@
+# Verify the GitHub merge policy
+
+Run `bun run check` and `bun run test:integration apps/orchestrator/test/integration/code-host.contract.test.ts apps/orchestrator/test/integration/orchestrator-store.contract.test.ts apps/orchestrator/test/integration/orchestrator.e2e.test.ts --test-name-pattern 'GitHub|method|explicit merge policy'`. Verify stand-in requests hold on required review, use only the configured method with the expected SHA, and omit the merge call when method policy forbids it. No real GitHub App is necessary. See [invariant evidence](invariant-evidence.md) for the targeted mutations.

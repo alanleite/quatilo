@@ -1,0 +1,30 @@
+# The components a step's fields may use. A company adds the components its
+# own front end implements; Studio knows none of them by name.
+components:
+  text:
+    description: One line of free text, such as a name or a short answer.
+    value: value
+    props:
+      label: { type: string, required: true }
+      placeholder: { type: string }
+      value: { type: string }
+  textarea:
+    description: Several lines of free text, such as a problem or a requirement.
+    value: value
+    props:
+      label: { type: string, required: true }
+      placeholder: { type: string }
+      maxLength: { type: integer }
+      value: { type: string }
+  number:
+    description: A number, such as a count or an estimate.
+    value: value
+    props:
+      label: { type: string, required: true }
+      value: { type: number }
+  mockup:
+    description: A static HTML preview for review; the value is the path of one HTML file written in this version.
+    value: value
+    props:
+      label: { type: string, required: true }
+      value: { type: string }

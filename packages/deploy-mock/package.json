@@ -1,0 +1,20 @@
+{
+  "name": "@quatilo/deploy-mock",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@quatilo/deploy-plugin": "workspace:*"
+  },
+  "quatilo": {
+    "capability": "deploy",
+    "version": 1,
+    "variables": [
+      "DEPLOY_STATE_DIR"
+    ],
+    "entry": "src/main.ts"
+  }
+}

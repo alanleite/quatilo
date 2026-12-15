@@ -1,0 +1,23 @@
+# One fixed project name, so every worktree shares the same container and volume.
+name: quatilo
+
+services:
+  postgres:
+    image: postgres:17.6
+    environment:
+      POSTGRES_USER: quatilo
+      # Known credentials for loopback development only; never reuse in production.
+      POSTGRES_PASSWORD: quatilo
+      POSTGRES_DB: quatilo
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - quatilo-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quatilo -d quatilo"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  quatilo-postgres:

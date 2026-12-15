@@ -1,0 +1,20 @@
+// Applies to src/domain of every workspace (biome.json overrides). A domain
+// decision returns new data and never changes its input; noParameterAssign in
+// the same override forbids reassigning parameters.
+language js
+
+or {
+  or { JsStaticMemberAssignment(), JsComputedMemberAssignment() } as $node where {
+    register_diagnostic(span=$node, message="immutable-property: the domain never assigns to a property (`a.b = `, `a[k] = `, `a.b += `, `a.b++`). Build a new object with spread or Object.fromEntries.")
+  },
+  `delete $target` as $node where {
+    register_diagnostic(span=$node, message="immutable-delete: the domain never uses `delete`. Build a copy without the key: `const { key: _, ...rest } = value`.")
+  },
+  JsCallExpression(callee=or { JsStaticMemberExpression(member=$method), JsComputedMemberExpression(member=$method) }) as $node where {
+    $method <: or { "push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin", "set", "add", "delete", "clear", `"push"`, `"pop"`, `"shift"`, `"unshift"`, `"splice"`, `"sort"`, `"reverse"`, `"fill"`, `"copyWithin"`, `"set"`, `"add"`, `"delete"`, `"clear"` },
+    register_diagnostic(span=$node, message="immutable-method: the domain never calls a mutating method (push, pop, shift, unshift, splice, sort, reverse, fill, copyWithin, set, add, delete, clear). Use toSorted, toReversed, toSpliced, spread or `new Map(entries)`.")
+  },
+  or { `Object.assign`, `Object.defineProperty`, `Object.defineProperties`, `Object.setPrototypeOf`, `Reflect.set`, `Reflect.deleteProperty`, `Reflect.defineProperty` } as $node where {
+    register_diagnostic(span=$node, message="immutable-object: the domain never mutates an object with Object.assign, Object.defineProperty(ies), Object.setPrototypeOf or Reflect.set/deleteProperty/defineProperty. Build a new object with spread or Object.fromEntries.")
+  }
+}

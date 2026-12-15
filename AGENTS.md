@@ -1,0 +1,41 @@
+# Agent guidance
+
+- Quatilo's docs cover four subjects that share words such as spec, plan, approval and review. Product (`docs/product/`) is what Quatilo delivers to a company, such as the Orchestrator watching the metrics of the company's app after a launch. Architecture (`docs/architecture/`) is how Quatilo's code works inside, such as events in PostgreSQL. Status (`docs/status/`) is where the project stands: Build status, with what is built and the next spec, Releases, the release plan, and Updates, dated posts that keep the state of their date. Contributing (`docs/contributing/`, the constitution and this file) is how we build Quatilo, such as the maintainer approving each spec's plan; it stays in the repository and is not part of the site, whose three parts are Product, Architecture and Status. A product capability is never a requirement of how we work: Quatilo offers metrics to companies, and building it requires us to measure nothing; `docs/contributing/writing-docs.md` says how to write the docs
+- Use Bun for package management, runtime and scripts; never invoke npm or node in scripts
+- Start each feature with `bun run feature:start <branch>`: it creates the branch from an updated `origin/main` with no upstream, in a worktree under `<repository parent>/.worktrees/<repository name>/<branch>`, and runs `bun install` there; work in that worktree, never in the main checkout
+- The branch starts with the three-digit spec number (`NNN-`); `feature:start` refuses a number another local or remote branch already uses
+- Run the feature's agent session with its directory set to the worktree: OpenCode loads `AGENTS.md`, `.opencode/skills` and `.opencode/commands` from the session's directory upward, so a session in the main checkout runs those of `main`, and worktrees live outside the repository so a branch's session never loads `main`'s too
+- Update a feature worktree with `bun run feature:sync`: it fetches, rebases on `origin/main` and runs `bun install`, and refuses with uncommitted changes
+- Run package binaries with `bun x <tool>`, not `bunx`, which is not on the PATH
+- `bun run test` and `bun run check` run synthetic tests without PostgreSQL, Docker or network. `bun run test:integration` runs the complete integration suite with Docker. `bun run test:integration:db` runs the PostgreSQL subset without tests that need to create containers; when Docker is unavailable it starts disposable PostgreSQL 17 clusters from local binaries. Neither suite uses a supplied database
+- `bun run test:integration`, `bun run test:integration:db`, `bun run test:pilot` and `bun run launch:simulation` queue themselves across worktrees. Run them directly; do not wrap them in `mkdir`, `lockf` or `flock`. See [How we work](docs/contributing/how-we-work.md) for the CI-only opt-out
+- `bun run check:fast` has a 60-second budget and `bun run check` has 480 seconds; a change that pushes either over its budget fixes the time in the same PR, without weakening tests. The checks print timings and save them for the PR as described in How we work
+- The development database in `docker-compose.yml` on `127.0.0.1:55432` (`bun run db:up`, `DATABASE_URL` as in `.env.example`) is only for work by hand, such as the dashboard; every worktree shares it, so never stop or recreate it for a test; each package owns its SQL, applied in order by `bun run db:prepare`; a pre-V0 development database requires a new PostgreSQL container and volume, provisioned by the operator outside Quatilo
+- `bun run quatilo up --workspace <folder> --credentials <folder>` starts PostgreSQL in its own container, Studio, one Runner, the Studio web app (unless `--no-studio-web`) and the Orchestrator, `bun run quatilo user add <username>` creates an account and `bun run quatilo user password <username>` replaces its password and ends its tokens (`apps/cli`); its data folder is `~/.quatilo` unless `--data` names another
+- Release binaries provide `quatilo install` for a new persistent installation and `quatilo upgrade` for that installation. See `docs/architecture/distribution.md`. Test installation, migrations and recovery only with disposable ports, units and databases
+- `apps/studio-web` is the Studio web app, the reference client of the Studio API: a React page and a small server that passes `/api/*` to Studio; `quatilo up` starts it unless `--no-studio-web` is given, and How we work says how to run it by hand and capture it in the disposable browsers
+- `bun run dashboard` serves a read-only live page of the development database (`apps/dashboard`, a diagnostic tool); How we work says how to start it from source. A persistent install runs the same dashboard on loopback for its own database
+- Every plan follows `docs/architecture/decisions.md` and `.specify/memory/constitution.md`
+- Build one component at a time, starting with the Runner: a component's architecture page, such as `docs/architecture/runner.md`, is approved by the maintainer before its spec, and the spec implements what the page decides
+- Code in `apps/*` and `packages/*` follows the layout and rules in `docs/architecture/code.md`: decisions in a pure domain, infrastructure behind ports; no classes in any code, `scripts/` included; `bun run lint` and `bun run architecture:check` verify them
+- Use `/speckit.constitution` for constitution changes, then `/speckit.specify`, `/speckit.clarify`, `/speckit.plan`, `/speckit.tasks`, `/speckit.analyze`, `/speckit.implement` and `/speckit.converge` as applicable
+- When no person can answer your session, run `/speckit.specify` and `/speckit.clarify` in delegated mode: return all questions at once with a recommended answer and stop; integrate the answers when they come back
+- Model review happens only in `/speckit.analyze` and after `/speckit.converge`, before the PR, and follows the `quatilo-review` skill: who reviews, what a round may fix, extra rounds and follow-ups
+- The maintainer authorizes the models resolved by `quatilo-review` for these review rounds, including its permitted fallback
+- For PRs opened by a Quatilo installation, the exception to the code review and check order is in `docs/contributing/how-we-work.md` (Pull requests opened by Quatilo)
+- Use pstack to explore alternatives and verify work, without replacing required approvals
+- OpenCode loads Ponytail, the "lazy senior developer" ruleset, as a plugin pinned in `opencode.json`; where it disagrees with this file, the constitution, Spec Kit, `quatilo-review` or pstack, the project rule wins: tests cover failure paths, docs stay current, ports, adapters and fakes stay, and model review runs only at its two points
+- Every check is a deterministic script
+- Changes reach `main` only through a pull request; never push directly to `main`
+- The merge gate is the GitHub Actions `check` job, green on the pull request's head commit: it runs `bun run check` and `bun run test:integration` with Docker on Linux. It also requires approval from `@alanleite` as code owner. The complete suite is not run locally before merge: agents run `bun run check:fast` and the focused integration tests of what they changed (`bun run test:integration <file>`), and a pull request that changes only docs needs only `bun run docs:check`. [How we work](docs/contributing/how-we-work.md#checks) describes the ruleset and fork approval
+
+## Hard rules
+
+Apply this checklist at the end of every piece of work, before reporting it:
+
+- The site promotes the final vision: Product and Architecture describe the final product and design in the present tense, with no release, spec or state of the code; progress lives only in Status.
+- Each statement belongs to one subject (Product, Architecture, Status, or Contributing outside the site) and lives on one page; other pages link to it.
+- No statement about code, a tool or a service without having read or run it; what was not verified is said to be unverified.
+- A decision enters the docs only after the maintainer made it; nothing undecided is written as decided.
+- Every change updates the docs it leaves outdated, Status included.
+- Docs in English; the pull request's GitHub `check` is green on its head commit; screenshots of every changed page reviewed.

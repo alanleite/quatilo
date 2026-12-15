@@ -1,0 +1,19 @@
+Quatilo
+
+Quatilo is licensed under the Apache License, Version 2.0. The following
+materials are distributed under their own licenses:
+
+Spec Kit 1.4.7 — Copyright GitHub, Inc. (MIT).
+https://github.com/github/spec-kit/tree/v1.4.7
+The OpenCode commands in .opencode/commands/speckit.* and the Spec Kit
+templates, scripts and workflows in .specify/ include material derived from
+that release and adapted for Quatilo. The MIT text is in .specify/LICENSE.
+
+pstack 0.15.50 — Copyright (c) 2026 Lauren Tan (MIT).
+The upstream source and local changes are recorded in .opencode/skills/pstack/
+PROVENANCE.md and in the create-verification-skill and
+maintain-verification-skill provenance files. Each copy retains its LICENSE.
+
+Geist — Copyright 2024 The Geist Project Authors (SIL Open Font License 1.1).
+https://github.com/vercel/geist-font
+The vendored font's license is in apps/studio-web/src/adapters/page/fonts/LICENSE.

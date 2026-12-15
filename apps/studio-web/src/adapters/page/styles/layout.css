@@ -1,0 +1,333 @@
+/* Copied from Quatilo's design-system styles (layout). */
+/* layout group: app shell, breadcrumb, page header, review layout.
+   Every rule is prefixed cz- and scoped under .cz-ui. Breakpoints come from the prototype (1000px, 760px). */
+.cz-ui .cz-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--cz-faint);
+}
+
+/* App shell */
+.cz-ui .cz-shell {
+  --cz-topbar-h: 64px;
+  display: flex;
+  min-height: 100vh;
+  background: var(--cz-canvas);
+}
+.cz-ui .cz-shell__sidebar {
+  width: 220px;
+  flex: none;
+  background: var(--cz-surface-sunken);
+  padding: 28px 15px 16px;
+  display: flex;
+  flex-direction: column;
+}
+.cz-ui .cz-shell__brand {
+  margin: 0 9px 30px;
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  font-size: 21px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cz-ui .cz-shell__nav {
+  display: grid;
+  gap: 4px;
+}
+.cz-ui .cz-shell__section-label {
+  margin: 25px 9px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--cz-faint);
+}
+.cz-ui .cz-shell__items {
+  display: grid;
+  gap: 4px;
+}
+.cz-ui .cz-shell__footer {
+  margin-top: auto;
+  padding: 16px 7px 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.cz-ui .cz-shell__body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.cz-ui .cz-shell__topbar {
+  height: var(--cz-topbar-h);
+  padding: 0 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--cz-line);
+  color: var(--cz-muted);
+  font-size: 12px;
+}
+.cz-ui .cz-shell__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.cz-ui .cz-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  text-decoration: none;
+  background: transparent;
+  border-radius: var(--cz-radius-m);
+  padding: 10px;
+  color: var(--cz-muted);
+  font-size: 13px;
+}
+.cz-ui .cz-nav-item:hover:not(:disabled) {
+  background: var(--cz-hover);
+}
+.cz-ui .cz-nav-item__icon {
+  width: 19px;
+  font-size: 17px;
+  color: var(--cz-faint);
+  text-align: center;
+}
+.cz-ui .cz-nav-item--active {
+  background: var(--cz-accent-soft);
+  color: var(--cz-accent-ink);
+  font-weight: 650;
+}
+.cz-ui .cz-nav-item--active .cz-nav-item__icon {
+  color: var(--cz-accent-ink);
+}
+
+@media (max-width: 1000px) {
+  .cz-ui .cz-shell__sidebar {
+    width: 180px;
+  }
+}
+@media (max-width: 760px) {
+  .cz-ui .cz-shell {
+    display: block;
+    --cz-topbar-h: 50px;
+  }
+  .cz-ui .cz-shell__sidebar {
+    width: auto;
+    padding: 12px 16px;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    overflow-x: auto;
+  }
+  .cz-ui .cz-shell__brand {
+    margin: 0;
+    font-size: 17px;
+    flex: none;
+  }
+  .cz-ui .cz-shell__nav {
+    display: flex;
+    gap: 2px;
+  }
+  .cz-ui .cz-shell__section {
+    display: flex;
+    align-items: center;
+  }
+  .cz-ui .cz-shell__section-label,
+  .cz-ui .cz-shell__footer {
+    display: none;
+  }
+  .cz-ui .cz-shell__items {
+    display: flex;
+    gap: 2px;
+  }
+  .cz-ui .cz-nav-item {
+    white-space: nowrap;
+    padding: 8px;
+    font-size: 11px;
+    width: auto;
+  }
+  .cz-ui .cz-shell__topbar {
+    padding: 0 20px;
+  }
+}
+
+/* Breadcrumb */
+.cz-ui .cz-breadcrumb__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.cz-ui .cz-breadcrumb__item {
+  display: inline-flex;
+  align-items: center;
+}
+.cz-ui .cz-breadcrumb__sep {
+  padding: 0 8px;
+  color: var(--cz-input-line);
+}
+.cz-ui .cz-breadcrumb__link {
+  background: none;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: none;
+}
+.cz-ui .cz-breadcrumb__link:hover {
+  color: var(--cz-accent-ink);
+}
+.cz-ui .cz-breadcrumb__item [aria-current="page"] {
+  color: var(--cz-ink-soft);
+}
+
+/* Page header */
+.cz-ui .cz-page-header__back {
+  background: none;
+  padding: 0;
+  margin-bottom: 29px;
+  color: var(--cz-faint);
+  font-size: 12px;
+  max-width: 100%;
+  text-align: left;
+}
+.cz-ui .cz-page-header__back:hover {
+  color: var(--cz-accent-ink);
+}
+.cz-ui .cz-page-header__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+}
+.cz-ui .cz-page-header__text {
+  min-width: 0;
+}
+.cz-ui .cz-page-header__eyebrow {
+  font-size: 10px;
+  color: var(--cz-accent-ink);
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.cz-ui .cz-page-header__title {
+  font-size: 32px;
+  line-height: 1.18;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+  color: var(--cz-ink);
+  overflow-wrap: anywhere;
+}
+.cz-ui .cz-page-header__intro {
+  font-size: 14px;
+  line-height: 1.7;
+  margin-top: 10px;
+  color: var(--cz-muted);
+}
+.cz-ui .cz-page-header__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex: none;
+  margin-top: 26px;
+}
+.cz-ui .cz-page-header__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 760px) {
+  .cz-ui .cz-page-header__row {
+    flex-direction: column;
+  }
+  .cz-ui .cz-page-header__side {
+    align-items: flex-start;
+    margin-top: 0;
+  }
+}
+
+/* Review layout */
+.cz-ui .cz-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  min-height: calc(100vh - var(--cz-topbar-h, 0px));
+}
+.cz-ui .cz-review-layout__main {
+  padding: 43px clamp(32px, 5vw, 80px) 80px;
+  max-width: 940px;
+  width: 100%;
+  margin: 0 auto;
+}
+.cz-ui .cz-review-layout__sidebar {
+  background: var(--cz-surface-sunken);
+  padding: 48px 24px;
+}
+.cz-ui .cz-review-layout--sticky .cz-review-layout__sidebar-inner {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - var(--cz-topbar-h, 0px));
+  overflow-y: auto;
+}
+.cz-ui .cz-review-layout--bleed {
+  height: calc(100vh - var(--cz-topbar-h, 0px));
+  min-height: 0;
+}
+.cz-ui .cz-review-layout--bleed .cz-review-layout__main {
+  padding: 0;
+  max-width: none;
+  margin: 0;
+  position: relative;
+  overflow: hidden;
+}
+.cz-ui .cz-review-layout--bleed .cz-review-layout__sidebar {
+  overflow-y: auto;
+}
+@media (max-width: 1000px) {
+  .cz-ui .cz-review-layout {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+  .cz-ui .cz-review-layout__main {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .cz-ui .cz-review-layout__sidebar {
+    padding: 42px 16px;
+  }
+}
+@media (max-width: 760px) {
+  .cz-ui .cz-review-layout {
+    /* minmax(0, ...) so wide content (a code block, a long identifier) never widens the page */
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cz-ui .cz-review-layout__main {
+    padding: 35px 20px;
+  }
+  .cz-ui .cz-review-layout__sidebar {
+    padding: 25px 20px;
+  }
+  .cz-ui .cz-review-layout--sticky .cz-review-layout__sidebar-inner {
+    position: static;
+    max-height: none;
+  }
+  .cz-ui .cz-review-layout--bleed {
+    height: auto;
+  }
+  .cz-ui .cz-review-layout--bleed .cz-review-layout__main {
+    height: 75vh;
+  }
+}

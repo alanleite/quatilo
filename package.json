@@ -1,0 +1,63 @@
+{
+  "name": "quatilo",
+  "license": "Apache-2.0",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "docs:dev": "bun --bun vitepress dev docs",
+    "docs:build": "bun --bun vitepress build docs",
+    "docs:check": "bun run docs:build && bun scripts/check-docs.mjs",
+    "docs:preview": "bun --bun vitepress preview docs",
+    "db:up": "docker-compose up -d --wait",
+    "db:down": "docker-compose down",
+    "db:prepare": "bun scripts/db-prepare.ts",
+    "feature:start": "bun scripts/feature-start.ts",
+    "feature:sync": "bun scripts/feature-sync.ts",
+    "contracts:export": "bun packages/contracts/src/main.ts",
+    "contracts:check": "bun packages/contracts/src/main.ts --check",
+    "architecture:check": "bun scripts/check-architecture.ts",
+    "database:check": "bun scripts/check-database-safety.ts",
+    "skills:check": "bun scripts/check-pstack.ts",
+    "pstack:models:test": "bun test ./.opencode/pstack/resolve-model.test.ts",
+    "prepare": "bun scripts/install-hooks.ts",
+    "lint": "biome lint .",
+    "format:check": "biome format .",
+    "typecheck": "bun scripts/typecheck.ts",
+    "markdown:check": "bun --bun markdownlint-cli2",
+    "test": "bun run test:synthetic",
+    "test:synthetic": "bun test --parallel=4 --path-ignore-patterns '**/integration/**'",
+    "test:integration": "bun scripts/synthetic-session/run.ts",
+    "test:integration:db": "bun scripts/test-database.ts --db-suite",
+    "test:pilot": "bun scripts/pilot-proof.ts",
+    "launch:simulation": "QUATILO_PRINT_LAUNCH_FACTS=1 bun scripts/test-database.ts --queue bun test apps/orchestrator/test/integration/orchestrator.e2e.test.ts --test-name-pattern '^managed launch simulation:'",
+    "test:suites": "bun scripts/test-suites.ts",
+    "test:fast": "bun test --parallel=4 --pass-with-no-tests --path-ignore-patterns '**/integration/**'",
+    "check:fast": "bun scripts/check.ts --fast",
+    "check": "bun scripts/check.ts",
+    "runner": "bun apps/runner/src/main.ts",
+    "dashboard": "bun apps/dashboard/src/main.ts",
+    "runner:image": "bun run --cwd apps/runner runner:image",
+    "quatilo": "bun apps/cli/src/main.ts"
+  },
+  "dependencies": {
+    "@quatilo/release-schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@types/bun": "1.4.5",
+    "js-yaml": "^5.5.1",
+    "markdownlint-cli2": "^0.24.2",
+    "mermaid": "^11.0.0",
+    "parse5": "^8.1.1",
+    "postgres": "4.2.0",
+    "typescript": "^7.0.2",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-mermaid": "^2.0.17"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}

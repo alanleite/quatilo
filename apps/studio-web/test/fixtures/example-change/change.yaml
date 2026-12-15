@@ -1,0 +1,112 @@
+version: 1
+id: change
+name: Example change
+steps:
+  - id: refinement
+    name: Refinement
+    code: { read: true, services: [web] }
+    skills:
+      revision: refine-request
+    fields:
+      - name: request
+        component: textarea
+        props: { label: Request, placeholder: "What you want and why, in your own words" }
+        required: true
+    rule:
+      minPeople: 1
+      roles: [engineering]
+  - id: vision
+    name: Product vision
+    code: { read: true, services: [web] }
+    skills:
+      start: check-product-vision
+      revision: check-product-vision
+    fields:
+      - name: fit
+        component: textarea
+        props: { label: Fit with the vision }
+        readOnly: true
+        required: true
+      - name: verdict
+        component: text
+        props: { label: Verdict }
+        readOnly: true
+        required: true
+      - name: vision-changes
+        component: textarea
+        props: { label: Vision changes }
+        readOnly: true
+        required: true
+    rule:
+      minPeople: 1
+      roles: [engineering]
+  - id: spec
+    name: Spec
+    code: { read: true, services: [web] }
+    skills:
+      start: write-spec
+      revision: write-spec
+    fields:
+      - name: changes
+        component: textarea
+        props: { label: Changes }
+        readOnly: true
+        required: true
+      - name: must-have
+        component: textarea
+        props: { label: Must have }
+        readOnly: true
+        required: true
+      - name: must-not-have
+        component: textarea
+        props: { label: Must not have }
+        readOnly: true
+        required: true
+      - name: proof
+        component: textarea
+        props: { label: How we prove it works }
+        readOnly: true
+        required: true
+      - name: vision-changes
+        component: textarea
+        props: { label: Vision changes }
+        readOnly: true
+        required: true
+    rule:
+      minPeople: 1
+      roles: [engineering]
+  - id: plan
+    name: Plan
+    code: { read: true, services: [web] }
+    skills:
+      start: write-and-revise-plan
+      revision: write-and-revise-plan
+    fields:
+      - name: approach
+        component: textarea
+        props: { label: Approach }
+        readOnly: true
+        required: true
+      - name: services
+        component: textarea
+        props: { label: Affected services and files }
+        readOnly: true
+        required: true
+      - name: tasks
+        component: textarea
+        props: { label: Tasks with tests }
+        readOnly: true
+        required: true
+      - name: risks
+        component: textarea
+        props: { label: Risks }
+        readOnly: true
+        required: true
+      - name: architecture-check
+        component: textarea
+        props: { label: Architecture check }
+        readOnly: true
+        required: true
+    rule:
+      minPeople: 1
+      roles: [engineering]

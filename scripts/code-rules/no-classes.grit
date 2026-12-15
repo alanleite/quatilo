@@ -1,0 +1,18 @@
+// Applies to every file Biome lints. Rules 2 of the code rules: ports and
+// errors are records of functions and plain values, never classes.
+language js
+
+or {
+  or { JsClassDeclaration(), JsClassExpression(), JsClassExportDefaultDeclaration() } as $node where {
+    register_diagnostic(span=$node, message="no-class: classes are not allowed. Write a function that returns plain data or a record of functions; for errors, return a value and recognize it with a type guard.")
+  },
+  JsThisExpression() as $node where {
+    register_diagnostic(span=$node, message="no-this: `this` is not allowed. Pass the data the function needs as a parameter.")
+  },
+  JsInstanceofExpression() as $node where {
+    register_diagnostic(span=$node, message="no-instanceof: `instanceof` is not allowed. Recognize the value with a type guard function (`value is T`).")
+  },
+  JsDecorator() as $node where {
+    register_diagnostic(span=$node, message="no-decorator: decorators are not allowed. Call a function explicitly from the composition point.")
+  }
+}

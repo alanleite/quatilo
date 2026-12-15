@@ -1,0 +1,15 @@
+{
+  "globs": [
+    "docs/**/*.md",
+    "specs/**/*.md",
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md"
+  ],
+  "ignores": ["docs/.vitepress/**"],
+  "config": {
+    "MD013": false,
+    "MD033": false
+  }
+}

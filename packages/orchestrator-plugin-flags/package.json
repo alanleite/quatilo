@@ -1,0 +1,20 @@
+{
+  "name": "@quatilo/orchestrator-plugin-flags",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "quatilo": {
+    "capability": "flags",
+    "version": 1,
+    "variables": [
+      "QUATILO_FLAGS_STATE"
+    ],
+    "entry": "src/main.ts"
+  },
+  "dependencies": {
+    "@quatilo/contracts": "workspace:*"
+  }
+}

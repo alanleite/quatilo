@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "primaryAction": { "label": "New change", "flow": "change" },
+  "journey": ["change"],
+  "path": [
+    "Request",
+    "Refinement",
+    "Product vision",
+    "Spec",
+    "Plan",
+    "Execution",
+    "Reviews",
+    "PR",
+    "Merge",
+    "Docs and Status"
+  ],
+  "pathRules": [
+    {
+      "label": "Request",
+      "started": "flow-run.started",
+      "finished": "flow-run.started"
+    },
+    { "label": "Refinement", "flow": "change", "step": "refinement" },
+    { "label": "Product vision", "flow": "change", "step": "vision" },
+    { "label": "Spec", "flow": "change", "step": "spec" },
+    { "label": "Plan", "flow": "change", "step": "plan" },
+    {
+      "label": "Execution",
+      "started": "execution-run.started",
+      "finished": "execution-run.finished"
+    },
+    { "label": "Reviews", "executionStep": "review" },
+    {
+      "label": "PR",
+      "started": "pull-request.branch-updated",
+      "finished": "pull-request.merged"
+    },
+    {
+      "label": "Merge",
+      "started": "execution-review.wait-changed",
+      "finished": "pull-request.merged"
+    },
+    { "label": "Docs and Status" }
+  ],
+  "workLabel": "Request through plan",
+  "executionLabel": "Execution and PR",
+  "pathLabel": "The path of a change",
+  "reviewLabel": "GitHub review",
+  "reviewAction": "View execution",
+  "executionSteps": [
+    { "id": "implement", "label": "Implementation and convergence" },
+    { "id": "validate", "label": "Validation" },
+    { "id": "first-review", "label": "First code review" },
+    { "id": "review", "label": "Second code review" },
+    { "id": "merge", "label": "PR review and merge" }
+  ],
+  "attention": [
+    {
+      "flow": "change",
+      "step": "refinement",
+      "label": "Refinement",
+      "action": "Answer question"
+    },
+    {
+      "flow": "change",
+      "step": "vision",
+      "label": "Product vision",
+      "action": "Review vision"
+    },
+    {
+      "flow": "change",
+      "step": "spec",
+      "label": "Spec",
+      "action": "Review specification"
+    },
+    {
+      "flow": "change",
+      "step": "plan",
+      "label": "Plan to approve",
+      "action": "Read the plan"
+    }
+  ],
+  "stages": [
+    {
+      "id": "changes",
+      "label": "Changes",
+      "sections": [
+        { "id": "changes", "label": "Changes", "flows": ["change"] }
+      ],
+      "board": [
+        { "flow": "change", "step": "refinement" },
+        { "flow": "change", "step": "vision" },
+        { "flow": "change", "step": "spec" },
+        { "flow": "change", "step": "plan" }
+      ]
+    }
+  ]
+}

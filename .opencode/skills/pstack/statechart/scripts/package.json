@@ -1,0 +1,11 @@
+{
+  "name": "@cursor-skill/statechart",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test ./test"
+  },
+  "devDependencies": {
+    "fast-check": "4.5.3"
+  }
+}

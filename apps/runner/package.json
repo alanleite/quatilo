@@ -1,0 +1,24 @@
+{
+  "name": "@quatilo/runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "runner": "bun src/main.ts",
+    "runner:image": "docker pull ghcr.io/anomalyco/opencode@sha256:43f16071bfdb76c734c30d9b93d56cbfd6702846f821ac28ada5d2dc386ba15a"
+  },
+  "dependencies": {
+    "@quatilo/content-store": "workspace:*",
+    "@quatilo/contracts": "workspace:*",
+    "@quatilo/fact-log": "workspace:*",
+    "@quatilo/github-auth": "workspace:*",
+    "@quatilo/runner-control": "workspace:*",
+    "@quatilo/work-queue": "workspace:*",
+    "js-yaml": "5.5.1",
+    "postgres": "4.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  }
+}

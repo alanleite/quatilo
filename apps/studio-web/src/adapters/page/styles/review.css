@@ -1,0 +1,212 @@
+/* Copied from Quatilo's design-system styles (review). */
+/* review group styles: every rule prefixed cz- and scoped under .cz-ui. */
+
+/* Reviewer panel */
+.cz-ui .cz-reviewers__heading {
+  margin-top: 8px;
+  font-size: 16px;
+  color: var(--cz-ink);
+}
+.cz-ui .cz-reviewers__list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.cz-ui .cz-reviewer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 0;
+}
+.cz-ui .cz-reviewer__who {
+  min-width: 0;
+  flex: 1;
+}
+.cz-ui .cz-reviewer__role,
+.cz-ui .cz-reviewer__person {
+  display: block;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.cz-ui .cz-reviewer__person {
+  font-size: 10px;
+  color: var(--cz-faint);
+}
+.cz-ui .cz-reviewer__status {
+  font-size: 9px;
+  text-align: right;
+  color: var(--cz-muted);
+  max-width: 40%;
+}
+.cz-ui .cz-reviewer__status--success {
+  color: var(--cz-green-fg);
+}
+.cz-ui .cz-reviewer__status--warning {
+  color: var(--cz-amber-fg);
+}
+.cz-ui .cz-reviewer__status--danger {
+  color: var(--cz-red-fg);
+}
+.cz-ui .cz-reviewers__note {
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--cz-muted);
+}
+.cz-ui .cz-reviewers__actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cz-ui .cz-reviewers__actions .cz-button {
+  width: 100%;
+}
+
+/* Step navigation */
+.cz-ui .cz-steps__list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.cz-ui .cz-steps__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  background: transparent;
+  text-align: left;
+  color: var(--cz-faint);
+  font-size: 12px;
+}
+.cz-ui .cz-steps__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 10px;
+  background: var(--cz-neutral-bg);
+}
+.cz-ui .cz-steps__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cz-ui .cz-steps__label {
+  margin-left: auto;
+  font-size: 10px;
+  text-align: right;
+}
+.cz-ui button.cz-steps__row:hover .cz-steps__title {
+  color: var(--cz-accent-ink);
+}
+.cz-ui .cz-steps__row--done .cz-steps__mark {
+  background: var(--cz-green-bg);
+  color: var(--cz-green-fg);
+}
+.cz-ui .cz-steps__row--active {
+  color: var(--cz-accent-ink);
+  font-weight: 650;
+}
+.cz-ui .cz-steps__row--active .cz-steps__mark {
+  background: var(--cz-accent-soft);
+  color: var(--cz-accent-ink);
+}
+
+/* Comments */
+.cz-ui .cz-comments {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cz-ui .cz-comments__item {
+  background: var(--cz-surface-sunken);
+  border-radius: var(--cz-radius-m);
+  padding: 10px 12px;
+}
+.cz-ui .cz-comments__author {
+  font-size: 11px;
+}
+.cz-ui .cz-comments__meta {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--cz-faint);
+}
+.cz-ui .cz-comments__text {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.cz-ui .cz-comment-trigger {
+  background: transparent;
+  color: var(--cz-accent-ink);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px;
+}
+.cz-ui .cz-comment-trigger:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.cz-ui .cz-composer {
+  margin-top: 20px;
+  background: var(--cz-surface);
+  padding: 17px;
+  border-radius: 10px;
+  box-shadow: var(--cz-shadow-2);
+}
+.cz-ui .cz-composer__target {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.cz-ui .cz-composer .cz-textarea {
+  margin-bottom: 10px;
+}
+.cz-ui .cz-composer__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+/* Doc block */
+.cz-ui .cz-docblock {
+  padding: 26px 0;
+}
+.cz-ui .cz-docblock + .cz-docblock {
+  box-shadow: 0 -1px 0 var(--cz-row-line);
+}
+.cz-ui .cz-docblock__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.cz-ui .cz-docblock__title {
+  min-width: 0;
+}
+.cz-ui .cz-docblock__title h2 {
+  margin-top: 6px;
+  font-size: 16px;
+  color: var(--cz-ink);
+  overflow-wrap: anywhere;
+}
+.cz-ui .cz-docblock__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cz-ui .cz-docblock__body {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.cz-ui .cz-docblock__list {
+  margin: 0;
+  padding-left: 18px;
+}
