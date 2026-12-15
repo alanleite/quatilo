@@ -101,8 +101,23 @@ because its `installation.json` still listed it. `quatilo upgrade --studio-web o
 turns the web app off before the upgrade changes any service. A composed
 upgrade test of an installation in the shape these earlier versions write, with
 the web unit disabled, shows the web app never active or enabled, in the
-upgrade and in its rollback. It has not been run on a real service manager. The dashboard is always installed. See
+upgrade and in its rollback. On a real systemd user manager in a disposable
+virtual machine, the `v0.1.1` CLI upgraded such an installation of a build from
+before `v0.1.0` with `--studio-web off`, and the web unit never became active
+or enabled. The dashboard is always installed. See
 [The Studio web app](/architecture/distribution#the-studio-web-app).
+
+[Restoring the previous installation](/architecture/distribution#restoring-the-previous-installation)
+returns an installation to the version it ran before a successful upgrade, from
+a capture taken right before it, with shell, systemd and PostgreSQL commands
+and no command of its own. In a disposable virtual machine with a real systemd
+user manager, the page's commands, run as written, captured such an
+installation with the web unit disabled, the `v0.1.1` CLI upgraded it with
+`--studio-web off`, and they restored it: the earlier version active, the
+accounts as they were before the upgrade, an account made after it gone, sign
+in working, the earlier CLI reading the installation, and the web unit never
+active or enabled. The restored installation then upgraded again. A macOS
+installation has no such procedure.
 
 [Spec 094](https://github.com/alanleite/quatilo/blob/main/specs/094-cli-init/spec.md)
 adds `quatilo init`, which writes the example workspace the CLI embeds, without
