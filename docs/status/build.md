@@ -28,13 +28,12 @@ It uses scripted model responses and a stand-in for GitHub, not live providers.
 archive digest and GitHub provenance before running the downloaded CLI. It
 installs the newest stable `vX.Y.Z` by default, and `--channel test` or
 `--version` select a build of `main` or an exact release; synthetic tests drive
-it under `sh` and `dash` against a stand-in for the GitHub API. No stable
-version is published yet, so until the first one the default refuses and names
-`--channel test`. The release build cross-compiles the Linux arm64 bundle on an
-x64 Linux runner with the upstream Bun runtime, checked against its pinned
-digest. Its CLI usage and read-only validation ran in an arm64 Linux container;
-a full arm64 installation or upgrade, the cross-build in the workflow and a
-first attested public Quatilo release remain unverified. Private releases
+it under `sh` and `dash` against a stand-in for the GitHub API. The release
+build cross-compiles the Linux arm64 bundle on an x64 Linux runner with the
+upstream Bun runtime, checked against its pinned digest; the workflow built
+`v0.1.0`'s attested bundles that way. Its CLI usage and read-only validation
+ran in an arm64 Linux container; a full arm64 installation or upgrade remains
+unverified. Private releases
 continue to publish without evidence.
 
 [Spec 039](https://github.com/alanleite/quatilo/blob/main/specs/039-release-pipeline/spec.md)
