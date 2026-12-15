@@ -102,8 +102,7 @@ because its `installation.json` still listed it. `quatilo upgrade --studio-web o
 turns the web app off before the upgrade changes any service. A composed
 upgrade test of an installation in the shape these earlier versions write, with
 the web unit disabled, shows the web app never active or enabled, in the
-upgrade and in its rollback; without the option the same test sees it started.
-It has not been run on a real service manager. The dashboard is always installed. See
+upgrade and in its rollback. It has not been run on a real service manager. The dashboard is always installed. See
 [The Studio web app](/architecture/distribution#the-studio-web-app).
 
 [Spec 094](https://github.com/alanleite/quatilo/blob/main/specs/094-cli-init/spec.md)

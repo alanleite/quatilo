@@ -601,11 +601,12 @@ installation whose CLI predates the optional web app, as
 Before the upgrade validates, stops or starts anything, that CLI turns the web
 app off as `configure --studio-web off` does, with the same checks. The upgrade
 and a rollback then leave the web app out, and the installation keeps it off.
-When the web app is already off, the option changes nothing. If turning it off
-fails, the upgrade does not start; when the web app is off but another service
-is unhealthy, running the upgrade again upgrades. A CLI from before the optional
-web app cannot read the settings this writes, so after a rollback keep using the
-target release's CLI.
+When the web app is already off, the option changes nothing. Like `configure`,
+turning it off refuses while an upgrade or recovery is unfinished. If turning
+it off fails, the upgrade does not start; when the web app is off but another
+service is unhealthy, running the upgrade again upgrades. A CLI from before the
+optional web app cannot read the settings this writes, so keep using the target
+release's CLI until the upgrade succeeds.
 
 ## Upgrading a machine
 
