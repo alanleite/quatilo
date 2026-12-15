@@ -582,9 +582,30 @@ refuses while an upgrade or recovery is unfinished.
 
 An installation runs the services its `installation.json` lists, so an
 upgrade validates, stops, starts and checks only those, and a rollback
-restores them as listed. An upgrade never turns the web app on or off.
+restores them as listed. An upgrade never turns the web app on, and turns it
+off only when asked to.
 `quatilo doctor` and `quatilo status` check only the services the installation
 lists; `status` reports the web app off, and `quatilo logs` refuses it.
+
+A unit stopped or disabled by hand in the service manager does not turn the web
+app off: while `installation.json` lists it, an upgrade starts it. To upgrade
+with the web app off at every step, add `--studio-web off` to the upgrade, run
+with the CLI that conducts it, such as the target release's `quatilo` for an
+installation whose CLI predates the optional web app, as
+[Upgrading a machine](#upgrading-a-machine) describes:
+
+```sh
+./quatilo upgrade --data "$DATA" --from "$BUNDLE" --studio-web off
+```
+
+Before the upgrade validates, stops or starts anything, that CLI turns the web
+app off as `configure --studio-web off` does, with the same checks. The upgrade
+and a rollback then leave the web app out, and the installation keeps it off.
+When the web app is already off, the option changes nothing. If turning it off
+fails, the upgrade does not start; when the web app is off but another service
+is unhealthy, running the upgrade again upgrades. A CLI from before the optional
+web app cannot read the settings this writes, so after a rollback keep using the
+target release's CLI.
 
 ## Upgrading a machine
 
@@ -647,7 +668,8 @@ the CLI of the target release: download that release, verify it as described
 in [Verifying a download](#verifying-a-download) or the trusted private package
 procedure above, extract its `quatilo`, and run
 `./quatilo upgrade --data "$DATA"`. The installation then follows the stable
-channel.
+channel. To keep its Studio web app from running during that upgrade, add
+`--studio-web off`, as [The Studio web app](#the-studio-web-app) describes.
 
 Before switching, the candidate's code validates the installation's workspace and
 configuration without connecting to PostgreSQL. It checks the files and properties

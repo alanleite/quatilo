@@ -74,7 +74,7 @@ fakes, and nothing has run it on a real macOS installation made before the agent
 existed. `status` shows the running CLI and the active release's version.
 Reboot and login recovery with Docker starting late have not been verified.
 
-Quatilo is in beta, and `v0.1.0` is to be its first public release; while
+Quatilo is in beta, and `v0.1.0` is its first public release; while
 versions are 0.x, a minor version may make incompatible changes. A pushed version tag
 publishes a stable release and each merge a `release-<commit>` pre-release on
 the test channel, as [Versions and channels](/architecture/distribution#versions-and-channels)
@@ -82,9 +82,10 @@ describes. `quatilo upgrade` follows the installation's channel, takes
 `--channel` and `--version`, and never installs an older release;
 `quatilo --version` prints the running version. Fast tests cover the tag
 checks, the channel selection, downgrades, the publisher's naming and its
-annotated tags, and the predecessor of each channel. No version tag has been
-published yet, so the stable path of the workflow, its provenance with a tag
-ref and its upgrade proof are unproven until the first tag. Installations whose
+annotated tags, and the predecessor of each channel. The `v0.1.0` tag published
+through the stable path of the workflow with provenance on its tag ref; with no
+earlier release in the public repository, its proof was a fresh install, and
+the next version tag's proof upgrades from `v0.1.0`. Installations whose
 CLI predates channels upgrade once with the target release's CLI.
 
 [Spec 097](https://github.com/alanleite/quatilo/blob/main/specs/097-studio-web-optional/spec.md)
@@ -95,7 +96,14 @@ installation without the web app, and turns another one's web app off,
 upgrades and rolls it back while off, and turns it on again; a composed
 upgrade test on a synthetic service manager covers the web app off and on. An
 installation from before this spec keeps its web app on until an operator
-turns it off. The dashboard is always installed. See
+turns it off. A pilot found that the upgrade of such an installation to
+`v0.1.0` started a web app whose unit the operator had disabled by hand,
+because its `installation.json` still listed it. `quatilo upgrade --studio-web off`
+turns the web app off before the upgrade changes any service. A composed
+upgrade test of an installation in the shape these earlier versions write, with
+the web unit disabled, shows the web app never active or enabled, in the
+upgrade and in its rollback; without the option the same test sees it started.
+It has not been run on a real service manager. The dashboard is always installed. See
 [The Studio web app](/architecture/distribution#the-studio-web-app).
 
 [Spec 094](https://github.com/alanleite/quatilo/blob/main/specs/094-cli-init/spec.md)

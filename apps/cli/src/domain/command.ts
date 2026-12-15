@@ -14,7 +14,7 @@ export const usage = [
   "       quatilo up [--workspace <folder>] [--credentials <folder>] [--data <folder>] [--port <n>] [--database-port <n>] [--web-port <n>] [--web-host <address>] [--no-studio-web]",
   "       quatilo user add <username> [--data <folder>]",
   "       quatilo user password <username> [--data <folder>]",
-  "       quatilo upgrade [--data <folder>] [--from <folder> | --channel stable|test | --version <vX.Y.Z|release-<commit>>] [--force]",
+  "       quatilo upgrade [--data <folder>] [--from <folder> | --channel stable|test | --version <vX.Y.Z|release-<commit>>] [--studio-web off] [--force]",
   "       quatilo install [--workspace <folder>] [--credentials <folder>] [--data <folder>] [--port <n>] [--database-port <n>] [--web-port <n>] [--web-host <address>] [--dashboard-port <n>] [--no-studio-web] [--preview-host <private-ipv4>] [--release-repository <owner/repo>]",
   "       quatilo configure [--data <folder>] [--preview-host <private-ipv4>] [--release-repository <owner/repo>]",
   "       quatilo configure [--data <folder>] --studio-web off|on [--web-host <address>] [--web-port <n>]",
@@ -65,6 +65,8 @@ export type Command =
       channel?: Channel;
       /** Install exactly this release: `vX.Y.Z` or `release-<commit>`. */
       version?: string;
+      /** `--studio-web off`: turn the Studio web app off before any service changes. */
+      studioWebOff?: true;
     }>
   | Readonly<{ command: "version" }>
   | Readonly<{
@@ -358,11 +360,12 @@ export function parseCommand(
     const force = args.filter((arg) => arg === "--force");
     const parsed = options(
       args.filter((arg) => arg !== "--force"),
-      ["--data", "--from", "--channel", "--version"],
+      ["--data", "--from", "--channel", "--version", "--studio-web"],
     );
     const channel = parsed.values.get("--channel");
     const version = parsed.values.get("--version");
     const from = parsed.values.get("--from");
+    const studioWeb = parsed.values.get("--studio-web");
     const problems = [
       ...parsed.problems,
       ...parsed.positional.map((value) => `unexpected argument ${value}`),
@@ -380,7 +383,9 @@ export function parseCommand(
         ? ["--from needs a value"]
         : []),
       ...args.flatMap((arg, index) =>
-        (arg === "--channel" || arg === "--version") &&
+        (arg === "--channel" ||
+          arg === "--version" ||
+          arg === "--studio-web") &&
         args[index + 1] === "--force"
           ? [`${arg} needs a value`]
           : [],
@@ -398,6 +403,11 @@ export function parseCommand(
       ...(from !== undefined && (channel !== undefined || version !== undefined)
         ? ["--from installs its bundle; it takes no --channel or --version"]
         : []),
+      ...(studioWeb === undefined ||
+      studioWeb === "off" ||
+      studioWeb === "--force"
+        ? []
+        : ["upgrade accepts only --studio-web off"]),
     ];
     return problems.length > 0
       ? refused([...new Set(problems)])
@@ -408,6 +418,7 @@ export function parseCommand(
           force: force.length === 1,
           ...(channel === undefined ? {} : { channel: channel as Channel }),
           ...(version === undefined ? {} : { version }),
+          ...(studioWeb === "off" ? { studioWebOff: true as const } : {}),
         };
   }
   if (first === "up" || first === "install") {
