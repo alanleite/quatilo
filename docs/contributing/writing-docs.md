@@ -57,6 +57,4 @@ flowchart LR
 
 ## Publishing
 
-The docs workflow builds on every push to `main` and can also be run manually. For now its deployment is disabled, so the docs are not deployed; [How we work](how-we-work.md#checks) says how to turn it back on. To deploy, select **GitHub Actions** under **Settings > Pages > Source** and set the repository variable `PAGES_ENABLED` to `true`.
-
-GitHub Pages for a private repository requires a paid GitHub plan. It is free for public repositories.
+The docs workflow builds on every push to `main` and can also be run manually, and deploys the site to GitHub Pages at the root of [quatilo.dev](https://quatilo.dev). **Settings > Pages** has **GitHub Actions** as its source and `quatilo.dev` as its custom domain, so the build uses the default base `/`. To stop deploying, disable the workflow.
