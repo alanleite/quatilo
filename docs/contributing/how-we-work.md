@@ -77,7 +77,8 @@ The Check workflow requires `bun run check` and all shards of `bun run test:inte
 
 **Release publication**\
 `.github/workflows/release.yml` packages each commit pushed to protected `main`
-as a `release-<commit>` pre-release on the test channel. To publish a stable
+as a `release-<commit>` pre-release on the test channel; a push that changes
+only `docs/` and top-level Markdown files publishes nothing. To publish a stable
 version, push a tag `vMAJOR.MINOR.PATCH` on a commit of `main`, such as
 `git tag v0.1.0 <commit> && git push origin v0.1.0`; annotated and lightweight
 tags both work. Its first job, `scripts/release-version.ts`, refuses a tag that

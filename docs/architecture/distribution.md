@@ -53,7 +53,7 @@ version is 0, a minor version may make incompatible changes.
 | Channel | Release tag | GitHub release | Published by |
 | ------- | ----------- | -------------- | ------------ |
 | stable | `vMAJOR.MINOR.PATCH`, such as `v0.1.0` | a release marked Latest | pushing that tag on a commit of `main` |
-| test | `release-<commit>` | a pre-release | each merge to `main` |
+| test | `release-<commit>` | a pre-release | each merge to `main` that changes more than `docs/` and top-level Markdown files |
 
 Both channels go through the same build, verification, provenance and upgrade
 check. A stable release's `release.json` and manifests carry its `version`; a
