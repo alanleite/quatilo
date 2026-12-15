@@ -98,6 +98,7 @@ import {
   type ServiceAddress,
   type ServiceCommand,
   serviceHosts,
+  serviceOn,
 } from "./domain/installation-settings.ts";
 import {
   containerName,
@@ -149,6 +150,8 @@ type ManagedOverrides = Readonly<{
   database?: Pick<Installation, "migrate" | "databaseMatches">;
   /** Loads a log rotation agent with launchd; tests replace it. */
   loadRotation?: (settings: InstallationSettings) => Promise<boolean>;
+  /** Removes a service's definition from the service manager; tests replace it. */
+  removeDefinition?: typeof removeServiceDefinition;
 }>;
 
 function supervision(
@@ -364,16 +367,18 @@ async function managedConfigure(
       port?: number;
     }>;
   }>,
+  overrides: ManagedOverrides = {},
 ): Promise<number> {
   const root = await privateRoot(data);
-  const platform = nativePlatform;
+  const platform = overrides.platform ?? nativePlatform;
+  const say = overrides.report ?? report;
   if (!root || !platform) {
-    report("Configure requires a private bundle installation");
+    say("Configure requires a private bundle installation");
     return 2;
   }
   const lock = await files.lockUpgrade(root);
   if (lock.kind !== "locked") {
-    report(`installation lock is ${lock.kind}`);
+    say(`installation lock is ${lock.kind}`);
     return 1;
   }
   try {
@@ -382,7 +387,7 @@ async function managedConfigure(
       !settings ||
       settings.manager !== (platform === "darwin-arm64" ? "launchd" : "systemd")
     ) {
-      report("Configure requires a bundle installation with valid settings");
+      say("Configure requires a bundle installation with valid settings");
       return 2;
     }
     const journal = await files.readJournal(root);
@@ -391,7 +396,7 @@ async function managedConfigure(
       (journal.kind === "journal" &&
         !["healthy", "restored"].includes(journal.value.phase))
     ) {
-      report(
+      say(
         "Complete the installation upgrade or recovery before configuring the installation",
       );
       return 1;
@@ -404,12 +409,12 @@ async function managedConfigure(
       (await files.inside(root, settings.workspace)) ||
       (await files.inside(root, settings.credentials))
     ) {
-      report("Installation state or directories do not match its services");
+      say("Installation state or directories do not match its services");
       return 2;
     }
     const saveReleaseRepository = async (repository: string) => {
       await updateReleaseRepository(root, settings, repository);
-      report(`Release repository: ${repository}`);
+      say(`Release repository: ${repository}`);
       return 0;
     };
     if (
@@ -421,7 +426,7 @@ async function managedConfigure(
       settings.runnerConfig !== join(root, "runner.json") ||
       settings.runnerControl !== join(root, "r.sock")
     ) {
-      report("Configure requires a bundle installation with a managed Runner");
+      say("Configure requires a bundle installation with a managed Runner");
       return 2;
     }
     const identify = createVersionIdentity({
@@ -432,7 +437,7 @@ async function managedConfigure(
     const { supervisor, verifyDefinitions } = supervision(
       root,
       settings,
-      {},
+      overrides,
       false,
       true,
     );
@@ -441,9 +446,7 @@ async function managedConfigure(
       readonly string[]
     >();
     if (!version || !(await verifyDefinitions(registeredArgs))) {
-      report(
-        "The installed version or service definitions could not be verified",
-      );
+      say("The installed version or service definitions could not be verified");
       return 2;
     }
     const service = options.service;
@@ -458,11 +461,12 @@ async function managedConfigure(
               ...(entry.definition ? { definition: entry.definition } : {}),
             },
           ],
-          control: createRunnerControl(),
+          control: overrides.control ?? createRunnerControl(),
           holdRunner,
-          report,
+          report: say,
           probe: async () => true,
           verifyDefinitions: async () => true,
+          command: overrides.command,
           fresh: true,
           persistent: true,
         });
@@ -474,7 +478,11 @@ async function managedConfigure(
         {
           stop: (entry) => unit(entry).stopServices(),
           save: (next) => writeInstallationSettings(root, next),
-          remove: (entry) => removeServiceDefinition(settings, entry),
+          remove: (entry) =>
+            (overrides.removeDefinition ?? removeServiceDefinition)(
+              settings,
+              entry,
+            ),
           portFree: (port, host) => processes.portFree(port, host),
           validate: (args) =>
             createCandidateValidator({
@@ -508,8 +516,9 @@ async function managedConfigure(
             };
           },
           start: (entry) => unit(entry).start(),
-          healthy: (next) => supervision(root, next, {}).supervisor.healthy(),
-          report,
+          healthy: (next) =>
+            supervision(root, next, overrides).supervisor.healthy(),
+          report: say,
         },
         {
           settings,
@@ -540,7 +549,7 @@ async function managedConfigure(
         ),
         restart: async () =>
           (await supervisor.restartRunner()) && (await supervisor.healthy()),
-        report,
+        report: say,
       },
       settings.workspace,
       options.previewHost,
@@ -549,7 +558,7 @@ async function managedConfigure(
       ? await saveReleaseRepository(options.releaseRepository)
       : result;
   } catch {
-    report(
+    say(
       "Configure could not complete; some settings may have been saved. Check the installation settings and Runner service before retrying",
     );
     return 1;
@@ -1100,7 +1109,8 @@ export async function main(
     command.command === "uninstall"
   )
     return managedLifecycle(command, data, overrides);
-  if (command.command === "configure") return managedConfigure(data, command);
+  if (command.command === "configure")
+    return managedConfigure(data, command, overrides);
   if (command.command === "doctor")
     return doctor(
       {
@@ -1131,6 +1141,25 @@ export async function main(
       },
     );
   if (command.command === "upgrade") {
+    // `--studio-web off` turns the web app off, exactly as
+    // `configure --studio-web off`, before the upgrade reads the services it
+    // validates, stops, starts, checks and restores on rollback.
+    if (command.studioWebOff) {
+      const settings = await readInstallationSettings(data);
+      if (settings && serviceOn(settings, "studio-web")) {
+        const off = await managedConfigure(
+          data,
+          { service: { program: "studio-web", state: "off" } },
+          overrides,
+        );
+        if (off !== 0) {
+          (overrides.report ?? report)(
+            "The upgrade did not start; fix the problem above and run it again",
+          );
+          return off;
+        }
+      }
+    }
     const from = command.from;
     const choice = {
       ...(command.channel === undefined ? {} : { channel: command.channel }),

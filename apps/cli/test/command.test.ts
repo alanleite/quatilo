@@ -130,6 +130,33 @@ describe("quatilo arguments", () => {
     ])
       expect(isArgumentsRefused(parseCommand(["upgrade", ...args]))).toBe(true);
   });
+  test("upgrade can turn the Studio web app off, never on", () => {
+    expect(
+      parseCommand([
+        "upgrade",
+        "--data",
+        "d",
+        "--from",
+        "bundle",
+        "--studio-web",
+        "off",
+      ]),
+    ).toEqual({
+      command: "upgrade",
+      data: "d",
+      from: "bundle",
+      force: false,
+      studioWebOff: true,
+    });
+    for (const args of [
+      ["--studio-web"],
+      ["--studio-web", "on"],
+      ["--studio-web", ""],
+      ["--studio-web", "--force", "off"],
+      ["--studio-web", "off", "--studio-web", "off"],
+    ])
+      expect(isArgumentsRefused(parseCommand(["upgrade", ...args]))).toBe(true);
+  });
   test("--version stands alone", () => {
     expect(parseCommand(["--version"])).toEqual({ command: "version" });
     expect(isArgumentsRefused(parseCommand(["--version", "extra"]))).toBe(true);
