@@ -108,7 +108,9 @@ test("merges publish test builds and version tags stable releases, both identifi
   const release = load(
     readFileSync(join(root, ".github/workflows/release.yml"), "utf8"),
   ) as {
-    on: { push: { branches: string[]; tags: string[] } };
+    on: {
+      push: { branches: string[]; tags: string[]; "paths-ignore": string[] };
+    };
     jobs: Record<
       string,
       { needs?: string | string[]; steps: { run?: string }[] }
@@ -116,6 +118,7 @@ test("merges publish test builds and version tags stable releases, both identifi
   };
   expect(release.on.push.branches).toEqual(["main"]);
   expect(release.on.push.tags).toEqual(["v*"]);
+  expect(release.on.push["paths-ignore"]).toEqual(["docs/**", "*.md"]);
   expect(release.jobs.identify.steps.map((step) => step.run)).toContain(
     "bun scripts/release-version.ts",
   );
