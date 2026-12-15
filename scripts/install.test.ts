@@ -118,6 +118,7 @@ async function fixture(root: string) {
   for (const tool of [
     "jq",
     "tar",
+    "gzip",
     "mktemp",
     "chmod",
     "rm",
