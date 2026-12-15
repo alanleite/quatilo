@@ -120,20 +120,20 @@ const repository = "https://github.com/alanleite/quatilo";
         </div>
         <div>
           <h3>Open source and free</h3>
-          <p>Quatilo is licensed under Apache-2.0. Run it on your own machines without a paid plan or an account with us.</p>
+          <p>Apache-2.0. Run it on your own machines, no paid plan.</p>
         </div>
         <div>
           <h3>One command to install</h3>
           <pre tabindex="0" aria-label="Installation command"><code>curl -fsSL https://raw.githubusercontent.com/alanleite/quatilo/main/install.sh | sh</code></pre>
-          <small>Runs on macOS (Apple silicon) and Linux (x64 or arm64 with glibc). Needs Docker running, jq, the GitHub CLI, curl, tar and either sha256sum or shasum.</small>
+          <small>macOS or Linux. Needs Docker, jq and the GitHub CLI.</small>
         </div>
         <div>
           <h3>Start with one flow</h3>
-          <p>Installing creates a workspace with a team of one: you. Run a simple flow on your own today, then add teammates, approval rules and plugins as you need them.</p>
+          <p>Start alone with one flow. Add people, rules and plugins when you need them.</p>
         </div>
         <div>
           <h3>Fits your stack</h3>
-          <p>Plugins connect Quatilo to the tools you already use for deployments, feature flags, experiments, metrics and alerts. You keep your infrastructure.</p>
+          <p>Plugins connect the deploy, flag and metrics tools you already use.</p>
         </div>
         <div class="start-links">
           <a :href="withBase('/architecture/distribution.html#installing')">Installation guide →</a>
