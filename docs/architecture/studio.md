@@ -15,6 +15,9 @@ Quatilo does not decide a company's flow: it gives the tools that make flows pos
 **Artifact**\
 An id that everything about one piece of work hangs from: files, versions, inputs, comments and reactions. An artifact lives from an empty start through specs to production and its observation. Several flows run on the same artifact, one flow run at a time, and the Orchestrator's executions use it too. Studio keeps each artifact as a row of its own, with its id, title, who created it and when; that row is where Studio holds the artifact to one flow run at a time. Its title starts null. A flow may name a read-only string field of one step as its source: whenever a version records a nonblank value there, Studio stores it as the title. A person may change the title; after the first person edit, later versions never overwrite it. Studio records each change by a person as a fact with the person and time.
 
+**Tags**\
+An artifact carries a set of tags, kept sorted on its row, each once; the format is in [Workspace](/product/workspace#flows), and a flow with any other text as a tag is refused whole when Studio loads it. Studio changes the set only from the flow run's copy of its flow, so a later edit of the flow file changes nothing in a run already going. When a flow run starts, Studio applies the flow's tags right after `flow-run.started`; when a step finishes, it applies the step's tags and then removes the step's removed tags, right after `step.finished` and before the next step starts or the flow run finishes. Each change that alters the set records `artifact.tags-changed`, with Studio as its actor, the flow and, for a step, the step, the tags added and removed, and the whole set after the change, in the transaction of the decision that caused it; a change that leaves the set as it was records nothing. No API operation changes tags, and no person or round can. The list returns each artifact's tags and filters by one tag.
+
 **Archiving an artifact**\
 Any signed-in person may archive or unarchive an artifact. An artifact may be archived while a flow run waits for a person, but not while work on it is admitted or running. Once archived, no action changes it until it is unarchived. A stopped execution holds the artifact and prevents archiving. Archiving hides the artifact from the default list and nothing else: its files, versions, inputs, comments, reactions and existing activity remain available, and it can still be read by its id. A late informational fact may appear in activity without changing the archived artifact or stopping the shared activity reader. Studio holds the artifact's row while it archives. The Orchestrator checks its archive state as [Decisions](/architecture/decisions#decided) describes. Studio keeps who archived it and when on the artifact's row, and records each archive and unarchive as a fact with the person and time.
 
@@ -223,7 +226,7 @@ Studio authenticates each vault request and checks explicit permissions for the 
 Every client uses the same versioned API: a company's app, any system the company integrates, and the Studio web app. Quatilo ships the Studio web app, a React app built on Quatilo's UI components, as the reference client of this API: optional, used to test Quatilo, and a starting point a company may copy and change. Companies may also build their own front end on the API. The API is REST with JSON and file uploads and downloads, and a token from signing in authorizes each call. Its public contract documents requests, responses, errors and compatibility, so companies can build clients independently. Its operations are described by an OpenAPI document, and [Build your own app](/architecture/build-your-own-app) explains how a client signs in, reaches the API from its own origin, follows the streams and shows HTML safely.
 
 **Finding work**\
-Studio returns bounded pages of artifact summaries. A client continues with an opaque cursor and can filter by archive state, flow, current step, work needing the signed-in person's action, stopped executions, and changes since a time. Work needing a person includes a stopped execution when that person holds its restart role. A stable order with an artifact ID as a tie-breaker makes pagination deterministic for unchanged items. A list can change between requests; a client may see an item more than once or miss one that moves into or out of its filters, and reads again when it needs a current view. The contract defines each filter, ordering, cursor and limit.
+Studio returns bounded pages of artifact summaries. Each summary carries the artifact's tags, its flow run going now or else its latest one, and the flow runs that finished on it, in the order they finished, so a client tells where the artifact has been without reading it. A client continues with an opaque cursor and can filter by archive state, flow of the current or latest flow run, current step, a flow that finished on the artifact, tag, work needing the signed-in person's action, stopped executions, and changes since a time. Work needing a person includes a stopped execution when that person holds its restart role. A stable order with an artifact ID as a tie-breaker makes pagination deterministic for unchanged items. A list can change between requests; a client may see an item more than once or miss one that moves into or out of its filters, and reads again when it needs a current view. The contract defines each filter, ordering, cursor and limit.
 
 **Following a list**\
 A client follows list changes through one authenticated collection stream, rather than one connection per artifact. A signal carries no artifact content and tells the client to refresh the affected bounded list. Studio coalesces changes; the client reads again after reconnecting or when a signal arrives during its read, so a disconnected or concurrent change does not leave the list stale. The stream ends when its token expires or is revoked. Artifact detail and activity have their own streams.
@@ -238,8 +241,8 @@ How the web app arranges the work, its stages, the flows and steps each shows, t
 | Read the catalog | `GET /catalog` | The components available now |
 | Read the flows | `GET /flows` | The flows a person may start, with their steps and the flows each requires |
 | Start a flow run | `POST /flow-runs` | Starts a flow on a new artifact, or on an existing one with no flow run going, where the flows it requires finished and it has not run |
-| List artifacts | Versioned list operation | Bounded, filtered pages of artifact summaries; active work by default, with archived work available by filter |
-| Read an artifact | `GET /artifacts/{id}` | One artifact, its flow runs and steps, startable flows and execution runs with whether the caller may run each again |
+| List artifacts | Versioned list operation | Bounded, filtered pages of artifact summaries, each with its tags, current or latest flow run and finished flow runs; active work by default, with archived work available by filter |
+| Read an artifact | `GET /artifacts/{id}` | One artifact, its tags, its flow runs and steps, startable flows and execution runs with whether the caller may run each again |
 | Work with artifact files | Versioned library operations | List and download library files, attach a file, and consider or disregard a file; read the library's history and the selections a version received and its reactions approved |
 | Archive an artifact | `POST /artifacts/{id}/archive`, `POST /artifacts/{id}/unarchive` | Archives an artifact with no admitted or running work, or brings an archived one back; the artifact list can select archived work |
 | Rename an artifact | `PUT /artifacts/{id}/title` | Records a person's nonblank title and keeps it over later AI values |
@@ -274,7 +277,7 @@ Studio projects a fixed allowlist of facts into a reduced history for each artif
 
 The Studio families are flow runs (`flow-run.started`, `flow-run.finished`), versions and reactions (`version.recorded`, `version.approved`, `version.revision-requested`), and steps (`round.failed`, `step.finished`). For example, a version approval names the flow run, step, version and person.
 
-An `artifact.title-changed` event names the person and title, and `artifact.archived` and `artifact.unarchived` events name the person. A `run.pull-request-ready` event retains its work-item `runId`; when earlier activity identifies exactly one execution for that item on the artifact, it also names `executionRun`. An absent or ambiguous link yields no execution identifier.
+An `artifact.title-changed` event names the person and title, and `artifact.archived` and `artifact.unarchived` events name the person. An `artifact.tags-changed` event names the flow run, the flow, the step when a step's end made the change, the tags added and removed, and the tags after it; it names no person. A `run.pull-request-ready` event retains its work-item `runId`; when earlier activity identifies exactly one execution for that item on the artifact, it also names `executionRun`. An absent or ambiguous link yields no execution identifier.
 
 The execution families are runs (`execution-run.started`, `execution-run.cancelled`, `execution-run.stopped`, `execution-run.finished`), steps (`execution-step.started`, `execution-step.ended`, `execution-step.sent-back`) and pull requests (`pull-request.branch-updated`, `pull-request.merged`). For example, a step end names the execution run, step, attempt and outcome; a pull-request merge names the service, repository, number, URL and commit.
 
@@ -289,6 +292,7 @@ The API names a version by its step and number, a version file by its path and a
 | ---- | ---- |
 | `flow-run.started` | A flow run started on an artifact |
 | `artifact.title-changed` | A person changed an artifact title |
+| `artifact.tags-changed` | A flow run's start or a step's end changed the artifact's tags, as the run's copy of its flow declares |
 | `artifact.archived` | A person archived an artifact |
 | `artifact.unarchived` | A person unarchived an artifact |
 | `artifact-file.considered` | A person attached or considered a library file |
@@ -358,6 +362,9 @@ The Runner uploads every file a round writes. Studio stores content people attac
 
 **Agents never react**\
 Every reaction has a person as its actor, so no agent session or component approves or requests a revision.
+
+**Only flows tag**\
+An artifact's tags change only as the flows of its flow runs declare, deterministically, never by a person's request or a round's result.
 
 **One thing at a time**\
 An artifact has one flow run going at a time and each flow once, a flow run runs one step at a time, and a step runs one round at a time.

@@ -8,6 +8,9 @@ Everything a flow produces besides code: specs, plans, designs and the files tha
 
 ## What an artifact holds
 
+**Tags**\
+Short labels that say what kind of work the artifact is, such as `hotfix`, which only its flows apply and remove, as [Studio](/architecture/studio#the-parts) describes.
+
 **Text**\
 Markdown, HTML and JSON, the bulk of every artifact. Many small files in folders and subfolders.
 

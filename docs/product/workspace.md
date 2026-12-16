@@ -85,7 +85,7 @@ members:
 ```
 
 **`flows/`**\
-The flows Studio runs, step by step. A flow may identify a step's field as the source of the artifact's title; a skill writes it. How a flow works is in [Flows](#flows).
+The flows Studio runs, step by step. A flow may identify a step's field as the source of the artifact's title; a skill writes it. A flow and its steps may tag the artifact. How a flow works is in [Flows](#flows).
 
 **`catalog.yaml`**\
 The components the company's app can show, which every field of a step uses: for each, a description so AI knows when to use it, its props, exactly as the app's component receives them, the prop that holds the value and, optionally, a schema for that value. A new workspace starts with `text`, `textarea` and `number`, and the company adds the components its app implements. How Studio uses it is in [Studio](/architecture/studio#the-catalog).
@@ -188,11 +188,32 @@ A flow step may name the environment variables its agent sessions receive. A ste
 **A flow can require others**\
 A flow may list the flows it requires, by id, such as the flow that plans the implementation requiring the flow that specifies the product change. It starts only on an artifact where each of them finished, so it never starts on a new, empty artifact; a flow that requires none starts on a new artifact or an existing one. A flow runs once on an artifact, and each artifact shows which flows ran on it and whether they finished. How Studio checks requirements is in [Studio](/architecture/studio#the-parts).
 
+**A flow can tag the artifact**\
+A flow may declare the tags it gives an artifact when it starts there, and each step may apply tags and remove tags when it finishes, such as a fix flow that marks its artifact `hotfix`, or a plan's approval step that replaces `draft` with `approved`. The company's app reads the tags to tell kinds of work apart and give each its own interface, and finds the artifacts that carry a tag. Only these declarations change tags, always the same way: no person and no AI applies or removes one. A tag is lowercase letters, digits, `-` and `:`, starts with a letter or a digit and has at most 32 characters, such as `long-term-plan` or `team:payments`; Studio refuses a flow with any other text as a tag. Nothing registers tags: the text is the tag. An artifact has each tag once, applying one it has or removing one it lacks changes nothing, and every change stays in its history, with the flow and the step that made it.
+
+```yaml
+version: 1
+id: plan
+name: Long-term plan
+tags: [long-term-plan, draft]
+steps:
+  - id: approve
+    name: Approve the plan
+    tags:
+      apply: [approved]
+      remove: [draft]
+    fields:
+      - name: plan
+        component: textarea
+        props: { label: The plan }
+        required: true
+```
+
 **Steps run through APIs**\
 The company's app reaches every step through Studio's APIs, so whoever builds the app decides how it looks.
 
 **What people see in Studio's web app**\
-Text that AI writes in read-only fields is shown as formatted Markdown: lists, links, code, bold and italic. The Approve button appears where Studio offers approval, also on a step without skills once the person filled its required inputs. A person sees it only when they hold one of the step's roles and have not approved yet; anyone else sees why they cannot. The artifact's title is shown in its header, and a person may rename it there.
+Text that AI writes in read-only fields is shown as formatted Markdown: lists, links, code, bold and italic. The Approve button appears where Studio offers approval, also on a step without skills once the person filled its required inputs. A person sees it only when they hold one of the step's roles and have not approved yet; anyone else sees why they cannot. The artifact's title is shown in its header, and a person may rename it there. The artifact's tags are shown in its header and on its row in the artifacts list.
 
 **Comments never create a version**\
 Anyone comments on any field, and everyone sees each comment and who wrote it; nobody edits or deletes one. A visual component can also let a person point to a place in what it shows, such as a part of a mockup. Comments are for people to discuss: AI never answers them, and reads them only when it writes a new version.
@@ -291,7 +312,7 @@ The spec and its machine-readable launch definition are approved together as one
 After the observation window, people first record the measured result and their own reading; then AI writes the reading against the thresholds the spec froze: confirmed, refuted or inconclusive, what changes because of it, and the next bets, each citing the artifact it came from. A product person approves it.
 
 **`fix`: a short lane**\
-A bug needs no bet, but it still names the metric that shows it. A person describes the bug and its metric; AI plans the fix with its likely cause, the value of the metric that shows it worked, the rollback, the services and the risk flags; an engineer approves it.
+A bug needs no bet, but it still names the metric that shows it. A person describes the bug and its metric; AI plans the fix with its likely cause, the value of the metric that shows it worked, the rollback, the services and the risk flags; an engineer approves it. Its artifact carries the tag `hotfix` from the start, so an app can tell a fix from long-term work.
 
 **Allowed words in text fields**\
 A verdict, a decision and an outcome are text fields whose label lists the allowed words: the skills read a person's verdict by its meaning, and write a decision or an outcome as exactly one of those words.
