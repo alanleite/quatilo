@@ -2,11 +2,67 @@
 import { withBase } from "vitepress";
 import { ref } from "vue";
 import VPSocialLink from "vitepress/dist/client/theme-default/components/VPSocialLink.vue";
+import LandingMedia from "./LandingMedia.vue";
 
 const repository = "https://github.com/alanleite/quatilo";
 const demo = null;
 const install = "curl -fsSL https://raw.githubusercontent.com/alanleite/quatilo/main/install.sh | sh";
 const feedback = ref("");
+
+// Three treatments of the product imagery for review: a (floating cut-outs),
+// b (faded Studio screen with the key widget lifted), c (Studio screen in perspective).
+const variant = import.meta.env.VITE_LANDING_MEDIA || "b";
+const media = {
+  define: {
+    aspect: "700 / 412", tiltAspect: "700 / 440",
+    float: [{ id: "why", x: 0, y: 0, w: 38 }, { id: "target", x: 31, y: 29, w: 38, z: 2 }, { id: "known", x: 62, y: 58, w: 38, z: 3 }],
+    layout: "define-0", crop: [290, 110, 1110, 650], lift: [{ id: "known", at: "known", w: 44 }],
+    front: [{ id: "target", x: 4, y: 52, w: 40, z: 2 }, { id: "known", x: 50, y: 36, w: 46, z: 3 }],
+    mobile: ["target", "known"],
+  },
+  mockup: {
+    aspect: "700 / 420", tiltAspect: "700 / 440",
+    float: [{ id: "mockup-frame", x: 0, y: 0, w: 84 }, { id: "mockup-comment-m", x: 42, y: 68, w: 58, z: 2 }],
+    layout: "mockup-0", crop: [200, 130, 1000, 780], lift: [{ id: "mockup-comment-m", at: "mockup-comment", w: 56 }],
+    front: [{ id: "mockup-detail", x: 4, y: 6, w: 44 }, { id: "mockup-comment-m", x: 38, y: 66, w: 58, z: 2 }],
+    mobile: ["mockup-detail", "mockup-comment-m"],
+  },
+  approvals: {
+    aspect: "700 / 360", tiltAspect: "700 / 420",
+    float: [{ id: "revised-frame", x: 0, y: 14, w: 62 }, { id: "approved", x: 65, y: 0, w: 35, z: 2 }],
+    layout: "revision-0", crop: [480, 30, 960, 700], lift: [{ id: "approved", at: "approved", w: 36 }],
+    front: [{ id: "revised-change-m", x: 2, y: 44, w: 54 }, { id: "approved", x: 60, y: 6, w: 36, z: 2 }],
+    mobile: ["approved-m", "revised-change-m"],
+  },
+  merge: {
+    aspect: "700 / 350", tiltAspect: "700 / 390",
+    float: [{ id: "review-steps", x: 0, y: 0, w: 86 }, { id: "review-wait-m", x: 40, y: 43, w: 56, z: 2 }, { id: "merged-banner-m", x: 4, y: 77, w: 50, z: 3 }],
+    layout: "review-0", crop: [250, 290, 1150, 610], lift: [{ id: "review-merge", at: "review-merge", w: 36 }],
+    front: [{ id: "merged-banner-m", x: 4, y: 70, w: 52 }, { id: "review-merge", x: 50, y: 30, w: 38, z: 2 }],
+    mobile: ["review-merge-m", "merged-banner-m"],
+  },
+  guardrails: {
+    aspect: "700 / 400", tiltAspect: "700 / 420",
+    float: [{ id: "guard-api", x: 24, y: 0, w: 72 }, { id: "guard-page", x: 0, y: 21, w: 84, z: 2 }],
+    layout: "launch-0", crop: [380, 0, 900, 800], lift: [{ id: "guard-page", at: "guard-page", w: 87 }],
+    front: [{ id: "guard-page-m", x: 40, y: 34, w: 56 }],
+    mobile: ["guard-page-m"],
+  },
+  decision: {
+    aspect: "700 / 330", tiltAspect: "700 / 390",
+    float: [{ id: "ab-bars", x: 0, y: 0, w: 86 }, { id: "ab-decision-m", x: 46, y: 40, w: 52, z: 2 }],
+    layout: "launch-1", crop: [380, 0, 900, 800], lift: [{ id: "ab-bars", at: "ab-bars", w: 87 }, { id: "ab-decision-m", at: "ab-decision", w: 52, dy: -4 }],
+    front: [{ id: "ab-bars-m", x: 4, y: 22, w: 56 }, { id: "ab-decision-m", x: 44, y: 46, w: 52, z: 2 }],
+    mobile: ["ab-bars-m", "ab-decision-m"],
+  },
+  learning: {
+    aspect: "700 / 330", tiltAspect: "700 / 400",
+    float: [{ id: "reading-evidence-m", x: 0, y: 0, w: 52 }, { id: "learned-card", x: 55, y: 22, w: 43, z: 2 }],
+    layout: "learned-1", crop: [300, 220, 1100, 680], lift: [{ id: "learned-card", at: "learned-card", w: 44 }],
+    front: [{ id: "reading-evidence-m", x: 2, y: 40, w: 50 }, { id: "learned-card", x: 52, y: 26, w: 44, z: 2 }],
+    mobile: ["reading-evidence-m", "learned-card-m"],
+  },
+};
 
 async function copyInstall() {
   try {
@@ -19,6 +75,7 @@ async function copyInstall() {
 </script>
 
 <template>
+  <div class="page">
   <div class="landing">
     <header>
       <a class="brand" :href="withBase('/')"><img :src="withBase('/favicon.svg')" alt="" width="26" height="26">Quatilo</a>
@@ -52,10 +109,7 @@ async function copyInstall() {
             <p><strong>“When will my order arrive?”</strong> Shoppers ask support because “Ships in 1–3 business days” doesn’t tell them. Maya suggests showing a date.</p>
             <p>In a five-second test proposed by AI, Maya and Leo find that 31 of 40 shoppers remember the date. Will more people add the shoes to their cart?</p>
           </div>
-          <figure class="pair">
-            <img :src="withBase('/story/target.webp')" alt="Maya sets a target: raise the add-to-cart rate by at least one percentage point.">
-            <img :src="withBase('/story/test.webp')" alt="Maya and Leo report that 27 shoppers said they would add the shoes without asking support.">
-          </figure>
+          <LandingMedia :spec="media.define" :variant="variant" side="right" />
         </section>
         <section>
           <div>
@@ -65,12 +119,7 @@ async function copyInstall() {
             <blockquote>“Put the cut-off on the same line as the date. Two lines push Add to cart below the fold on a phone.”</blockquote>
             <p>Leo requests changes. The agent writes version 2.</p>
           </div>
-          <figure>
-            <a :href="withBase('/story/mockup.webp')" target="_blank" rel="noopener">
-              <img :src="withBase('/story/mockup.webp')" alt="Version 1 of the Trail Runner page. Leo marks the delivery date and Add to cart, and asks that the button stay visible at 375 pixels.">
-              Enlarge the commented preview ↗
-            </a>
-          </figure>
+          <LandingMedia :spec="media.mockup" :variant="variant" side="left" />
         </section>
         <section>
           <div>
@@ -78,10 +127,7 @@ async function copyInstall() {
             <h3>New version, new approvals.</h3>
             <p><strong>Maya’s first approval stays with version 1.</strong> Now the date and cut-off fit on one line. Maya and Leo both approve version 2. Only then can the agent plan the work.</p>
           </div>
-          <figure class="pair revision">
-            <img :src="withBase('/story/revision.webp')" alt="The revised preview reads “Arrives Thursday · order within 3 h 12 min” above Add to cart.">
-            <img :src="withBase('/story/approved.webp')" alt="Maya and Leo have approved. Two of two approvals satisfy the rule.">
-          </figure>
+          <LandingMedia :spec="media.approvals" :variant="variant" side="right" />
         </section>
         <section>
           <div>
@@ -91,10 +137,7 @@ async function copyInstall() {
             <p><strong>Agents build and test the change.</strong> Quatilo waits for code review before merging both pull requests.</p>
             <a :href="withBase('/product/workspace.html')">Explore the workspace →</a>
           </div>
-          <figure class="execution">
-            <img :src="withBase('/story/review.webp')" alt="Implementation and validation are done. The merge waits for approval on GitHub.">
-            <img :src="withBase('/story/merged.webp')" alt="After review, the API and web pull requests are both merged.">
-          </figure>
+          <LandingMedia :spec="media.merge" :variant="variant" side="left" />
         </section>
         <section>
           <div>
@@ -103,10 +146,7 @@ async function copyInstall() {
             <p><strong>Quatilo checks for errors every 15 minutes for two hours.</strong> Half the product page sessions show the shipping range (A), half the date (B).</p>
             <p>Page errors rise briefly in B. Both groups stay below the red lines: 0.5% for page errors per group and 2% across the API.</p>
           </div>
-          <picture>
-            <source media="(max-width: 600px)" :srcset="withBase('/story/guardrails-mobile.webp')">
-            <img :src="withBase('/story/guardrails.webp')" alt="Over the shaded two-hour window, both page error curves stay below 0.5% and the API error curve stays below 2%. The last readings are 0.21% for A, 0.22% for B and 0.58% for the API.">
-          </picture>
+          <LandingMedia :spec="media.guardrails" :variant="variant" side="right" />
         </section>
         <section>
           <div>
@@ -115,10 +155,7 @@ async function copyInstall() {
             <p><strong>The add-to-cart rate is 9.4% with the date and 8.1% without it.</strong> The gain of 1.3 percentage points (about 16%) beats Maya’s one-point target.</p>
             <p>Quatilo waits for Sam: expand, turn off the date or check again? <strong>Sam rolls it out to everyone.</strong></p>
           </div>
-          <picture>
-            <source media="(max-width: 600px)" :srcset="withBase('/story/comparison-mobile.webp')">
-            <img :src="withBase('/story/comparison.webp')" alt="Add-to-cart rates over two hours: A, 8.1% across 19,240 samples; B, 9.4% across 19,180. The highlighted part of B’s bar shows the 1.3 percentage point difference. The decision is pending.">
-          </picture>
+          <LandingMedia :spec="media.decision" :variant="variant" side="left" />
         </section>
         <section>
           <div>
@@ -127,12 +164,7 @@ async function copyInstall() {
             <p>Maya records the result and reviews the agent’s interpretation. The evidence supports showing a date for <strong>in-stock products</strong>. A question for the next experiment: would a date help in the cart or at checkout too?</p>
             <a :href="withBase('/story/learned.webp')" target="_blank" rel="noopener">See the outcome on mobile ↗</a>
           </div>
-          <figure>
-            <a :href="withBase('/story/reading.webp')" target="_blank" rel="noopener">
-              <img :src="withBase('/story/reading.webp')" alt="The outcome is confirmed for in-stock products. The team also considers testing dates for marketplace sellers who share carrier data.">
-              Enlarge the findings ↗
-            </a>
-          </figure>
+          <LandingMedia :spec="media.learning" :variant="variant" side="right" />
         </section>
       </article>
       <section class="start" id="get-started" aria-labelledby="start-title">
@@ -161,9 +193,11 @@ async function copyInstall() {
       <VPSocialLink icon="linkedin" link="https://www.linkedin.com/in/alnleite/" aria-label="Alan Leite on LinkedIn" />
     </footer>
   </div>
+  </div>
 </template>
 
 <style scoped>
+.page { overflow-x: clip; }
 .landing {
   width: min(89%, 1120px);
   margin: auto;
@@ -240,23 +274,11 @@ article section {
   gap: 32px 2%;
 }
 article section > div { grid-column: span 4; }
-figure, picture { grid-column: span 8; margin-left: 5%; }
+figure { grid-column: span 8; margin-left: 5%; }
 article section:nth-child(even) > :last-child {
   grid-area: 1 / 1 / 2 / 9;
   margin: 0 5% 0 0;
 }
-article img { width: 100%; }
-figure a { display: block; }
-figure a img { margin-bottom: 10px; cursor: zoom-in; }
-.pair, .execution, picture, figure a img {
-  padding: 8px;
-  background: #f7f8f8;
-  border: 1px solid #dedee3;
-  border-radius: 8px;
-}
-.pair { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
-.revision { grid-template-columns: 39fr 29fr; gap: 12px; }
-.execution img + img { max-width: 328px; }
 pre {
   display: inline-block;
   max-width: 100%;
@@ -294,7 +316,6 @@ footer a:hover, footer a:focus-visible { color: var(--vp-c-brand-1); }
 }
 @media (max-width: 600px) {
   video:not(:fullscreen)::cue { font-size: 14px; }
-  .pair { grid-template-columns: 1fr; }
   .actions { gap: 12px; }
   .pill { padding-inline: 15px; }
   .cinema { margin-top: 32px; }

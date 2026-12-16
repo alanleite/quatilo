@@ -1,0 +1,152 @@
+{
+  "widgets": {
+    "why": [285, 182],
+    "target": [285, 182],
+    "known": [285, 182],
+    "stateline": [1052, 49],
+    "mockup-frame": [786, 392],
+    "mockup-comment": [786, 63],
+    "mockup-comment-2": [786, 63],
+    "mockup-approval": [274, 549],
+    "approved": [274, 352],
+    "revised-change": [818, 172],
+    "revised-frame": [786, 392],
+    "review-wait": [684, 80],
+    "review-steps": [712, 163],
+    "review-merge": [220, 135],
+    "review-validation": [684, 113],
+    "review-prs": [332, 179],
+    "merged-banner": [684, 80],
+    "merged-steps": [712, 115],
+    "merged-prs": [332, 179],
+    "guard-page": [756, 398],
+    "guard-api": [756, 364],
+    "ab": [756, 589],
+    "ab-bars": [756, 168],
+    "ab-decision": [756, 122],
+    "ab-cards": [724, 109],
+    "reading": [818, 544],
+    "reading-evidence": [818, 172],
+    "learned-stateline": [1052, 49],
+    "learned-card": [285, 229],
+    "learned-squares": [353, 184],
+    "mockup-comment-m": [350, 82],
+    "approved-m": [382, 334],
+    "revised-change-m": [382, 242],
+    "review-wait-m": [354, 100],
+    "review-merge-m": [354, 87],
+    "merged-banner-m": [354, 80],
+    "merged-prs-m": [386, 179],
+    "guard-page-m": [386, 261],
+    "ab-bars-m": [386, 98],
+    "ab-decision-m": [386, 192],
+    "reading-evidence-m": [382, 262],
+    "learned-card-m": [354, 182],
+    "mockup-detail": [424, 392]
+  },
+  "layouts": {
+    "learned-0": {
+      "w": 1440,
+      "h": 1000,
+      "rects": {
+        "learned-stateline": [304, 320, 1052, 49],
+        "learned-squares": [1003, 141, 353, 184]
+      }
+    },
+    "learned-1": {
+      "w": 1440,
+      "h": 1000,
+      "rects": {
+        "learned-card": [1057, 436, 285, 229],
+        "learned-launch": [454, 436, 285, 229]
+      }
+    },
+    "revision-0": {
+      "w": 1440,
+      "h": 900,
+      "rects": {
+        "approved": [1158, 96, 274, 352],
+        "revised-change": [276, 459, 818, 172]
+      }
+    },
+    "revision-1": {
+      "w": 1440,
+      "h": 900,
+      "rects": {
+        "revised-frame": [292, 89, 786, 392]
+      }
+    },
+    "reading-0": {
+      "w": 1440,
+      "h": 900,
+      "rects": {
+        "reading": [276, 24, 818, 544],
+        "reading-evidence": [276, 141, 818, 172]
+      }
+    },
+    "define-0": {
+      "w": 1440,
+      "h": 900,
+      "rects": {
+        "why": [454, 559, 285, 182],
+        "target": [755, 559, 285, 182],
+        "known": [1057, 559, 285, 182],
+        "stateline": [304, 320, 1052, 49]
+      }
+    },
+    "launch-0": {
+      "w": 1440,
+      "h": 1000,
+      "rects": {
+        "guard-page": [452, 24, 756, 398],
+        "guard-api": [452, 404, 756, 364]
+      }
+    },
+    "launch-1": {
+      "w": 1440,
+      "h": 1000,
+      "rects": {
+        "ab": [452, 29, 756, 589],
+        "ab-bars": [452, 211, 756, 168],
+        "ab-decision": [452, 639, 756, 122],
+        "ab-cards": [468, 376, 724, 109]
+      }
+    },
+    "review-0": {
+      "w": 1440,
+      "h": 900,
+      "rects": {
+        "review-wait": [318, 355, 684, 80],
+        "review-steps": [304, 676, 712, 163],
+        "review-merge": [782, 690, 220, 135],
+        "review-validation": [318, 507, 684, 113],
+        "review-prs": [1026, 321, 332, 179]
+      }
+    },
+    "mockup-0": {
+      "w": 1440,
+      "h": 1000,
+      "rects": {
+        "mockup-frame": [292, 188, 786, 392],
+        "mockup-comment": [292, 744, 786, 63],
+        "mockup-comment-2": [292, 815, 786, 63]
+      }
+    },
+    "mockup-1": {
+      "w": 1440,
+      "h": 1000,
+      "rects": {
+        "mockup-approval": [1158, 96, 274, 549]
+      }
+    },
+    "merged-0": {
+      "w": 1440,
+      "h": 900,
+      "rects": {
+        "merged-banner": [318, 389, 684, 80],
+        "merged-steps": [304, 638, 712, 115],
+        "merged-prs": [1026, 355, 332, 179]
+      }
+    }
+  }
+}
