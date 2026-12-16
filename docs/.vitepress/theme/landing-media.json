@@ -1,0 +1,20 @@
+{
+  "widgets": {
+    "target": [285, 182],
+    "known": [285, 182],
+    "approved": [274, 334],
+    "review-merge": [220, 135],
+    "learned-card": [285, 203],
+    "mockup-comment-m": [350, 82],
+    "approved-m": [382, 334],
+    "revised-change-m": [382, 242],
+    "review-merge-m": [354, 87],
+    "merged-banner-m": [354, 80],
+    "guard-page-m": [386, 253],
+    "ab-bars-m": [386, 98],
+    "ab-decision-m": [386, 192],
+    "reading-evidence-m": [382, 218],
+    "learned-card-m": [354, 182],
+    "mockup-detail": [424, 392]
+  }
+}
