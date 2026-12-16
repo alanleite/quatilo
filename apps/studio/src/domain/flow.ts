@@ -1,19 +1,19 @@
 // A flow from the workspace's `flows/` folder, validated strictly against the
 // catalog and refused whole on any problem (docs/architecture/studio.md, "The
 // flow a run uses"; specs/007-studio/contracts/workspace.md).
-import { thinkingPattern } from "@quatilo/contracts";
+import { tag, thinkingPattern } from "@quatilo/contracts";
 import { z } from "zod";
 import {
   type Catalog,
   componentOf,
   isProblems,
+  isStringValue,
   issuesOf,
   type Json,
   type Problems,
   propsProblems,
   safeName,
   safeNamePattern,
-  isStringValue,
   valueTypeOf,
 } from "./catalog.ts";
 
@@ -67,6 +67,12 @@ const stepSchema = z.strictObject({
       roles: z.array(safeName).optional(),
     })
     .optional(),
+  tags: z
+    .strictObject({
+      apply: z.array(tag).min(1).optional(),
+      remove: z.array(tag).min(1).optional(),
+    })
+    .optional(),
 });
 
 const flowSchema = z.strictObject({
@@ -75,6 +81,7 @@ const flowSchema = z.strictObject({
   name: z.string().min(1),
   requires: z.array(stepId).optional(),
   title: z.strictObject({ step: stepId, field: safeName }).optional(),
+  tags: z.array(tag).min(1).optional(),
   steps: z.array(stepSchema).min(1),
 });
 
@@ -102,6 +109,13 @@ export type StepDecl = Readonly<{
   }>;
   code?: Readonly<{ read: true; services?: readonly string[] }>;
   rule: Rule;
+  /** The tags the step applies to and removes from the artifact when it finishes. */
+  tags?: TagChange;
+}>;
+
+export type TagChange = Readonly<{
+  apply: readonly string[];
+  remove: readonly string[];
 }>;
 
 export type Flow = Readonly<{
@@ -111,6 +125,8 @@ export type Flow = Readonly<{
   /** The flows that must have a finished flow run on the artifact before this one starts. */
   requires: readonly string[];
   title?: Readonly<{ step: string; field: string }>;
+  /** The tags the flow applies to the artifact when a run of it starts. */
+  tags?: readonly string[];
   steps: readonly StepDecl[];
 }>;
 
@@ -139,10 +155,27 @@ export function parseFlow(raw: unknown, catalog: Catalog): Flow | Problems {
     ...repeated(flow.requires ?? []).map(
       (id) => `requires: the flow id ${id} is repeated`,
     ),
+    ...repeated(flow.tags ?? []).map((t) => `tags: the tag ${t} is repeated`),
     ...repeated(flow.steps.map((s) => s.id)).map(
       (id) => `steps: the step id ${id} is repeated`,
     ),
     ...flow.steps.flatMap((step, s) => [
+      ...(step.tags !== undefined &&
+      step.tags.apply === undefined &&
+      step.tags.remove === undefined
+        ? [`steps.${s}.tags: names no tag to apply or remove`]
+        : []),
+      ...repeated(step.tags?.apply ?? []).map(
+        (t) => `steps.${s}.tags.apply: the tag ${t} is repeated`,
+      ),
+      ...repeated(step.tags?.remove ?? []).map(
+        (t) => `steps.${s}.tags.remove: the tag ${t} is repeated`,
+      ),
+      ...(step.tags?.apply ?? [])
+        .filter((t) => step.tags?.remove?.includes(t))
+        .map(
+          (t) => `steps.${s}.tags: the tag ${t} is both applied and removed`,
+        ),
       ...repeated(step.code?.services ?? []).map(
         (id) => `steps.${s}.code.services: the service id ${id} is repeated`,
       ),
@@ -184,6 +217,7 @@ export function parseFlow(raw: unknown, catalog: Catalog): Flow | Problems {
     name: flow.name,
     requires: flow.requires ?? [],
     ...(flow.title === undefined ? {} : { title: flow.title }),
+    ...(flow.tags === undefined ? {} : { tags: flow.tags }),
     steps: flow.steps.map((step) => ({
       id: step.id,
       name: step.name,
@@ -202,6 +236,14 @@ export function parseFlow(raw: unknown, catalog: Catalog): Flow | Problems {
         minPeople: step.rule?.minPeople ?? 1,
         roles: step.rule?.roles ?? [],
       },
+      ...(step.tags === undefined
+        ? {}
+        : {
+            tags: {
+              apply: step.tags.apply ?? [],
+              remove: step.tags.remove ?? [],
+            },
+          }),
     })),
   };
 }

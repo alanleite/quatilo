@@ -50,6 +50,7 @@ const active: Artifact = {
   createdAt: "2026-12-08T00:00:00.000Z",
   title: "Checkout is slow",
   titleEditedByPerson: true,
+  tags: [],
   currentFlowRun: null,
   archivedAt: null,
   archivedBy: null,

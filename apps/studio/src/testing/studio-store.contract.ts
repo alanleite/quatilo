@@ -16,7 +16,14 @@ import { isRefusal, type Refusal } from "../domain/errors.ts";
 import type { ListFilters } from "../domain/list-cursor.ts";
 import { type Artifact, applyChanges, type Decided } from "../domain/run.ts";
 import type { ArtifactEvents, StudioStore } from "../ports.ts";
-import { catalog, context, idea, review } from "./fixtures.ts";
+import {
+  catalog,
+  context,
+  flowOf,
+  idea,
+  review,
+  reviewYaml,
+} from "./fixtures.ts";
 
 export type StudioStoreHarness<Tx> = Readonly<{
   store: StudioStore<Tx>;
@@ -651,6 +658,7 @@ export function studioStoreContract<Tx>(
           createdAt: "",
           title: null,
           titleEditedByPerson: false,
+          tags: [],
           archivedAt: null,
           archivedBy: null,
           library: { files: [], revision: 0 },
@@ -928,6 +936,129 @@ export function studioStoreContract<Tx>(
         requiredRoles: ["product", "engineering"],
       });
       expect(JSON.stringify(latest)).not.toContain("private value");
+    });
+
+    test("tags and finished flow runs persist, list and filter across adapters", async () => {
+      const h = await setup();
+      const plan = flowOf({
+        ...reviewYaml,
+        id: "plan",
+        name: "Plan",
+        tags: ["long-term-plan", "draft"],
+        steps: [
+          {
+            ...reviewYaml.steps[0],
+            skills: undefined,
+            rule: { minPeople: 1 },
+            tags: { apply: ["approved"], remove: ["draft"] },
+          },
+        ],
+      });
+      const ship = flowOf({
+        ...reviewYaml,
+        id: "ship",
+        name: "Ship",
+        tags: ["hotfix"],
+      });
+      const started = ok(
+        startFlowRun({ artifact: null, flow: plan, person: "ana" }, context()),
+      );
+      let artifact = await step(h, null, started.artifact, started);
+      expect((await load(h, artifact.id))?.tags).toEqual([
+        "draft",
+        "long-term-plan",
+      ]);
+      artifact = await step(
+        h,
+        artifact,
+        artifact.id,
+        ok(
+          react(
+            artifact,
+            {
+              flowRun: started.flowRun,
+              step: "spec",
+              version: 1,
+              person: "ana",
+              kind: "approve",
+              roles: ["product"],
+            },
+            context("2026-12-09T12:00:00.000Z"),
+          ),
+        ),
+      );
+      expect(artifact.tags).toEqual(["approved", "long-term-plan"]);
+      expect(normalized(await load(h, artifact.id))).toEqual(
+        normalized(artifact),
+      );
+      const shipped = ok(
+        startFlowRun({ artifact, flow: ship, person: "ana" }, context()),
+      );
+      artifact = await step(h, artifact, artifact.id, shipped);
+      const other = ok(
+        startFlowRun({ artifact: null, flow: idea, person: "ana" }, context()),
+      );
+      await step(h, null, other.artifact, other);
+      const filters: ListFilters = {
+        archive: "active",
+        flow: null,
+        step: null,
+        needsMe: false,
+        updatedSince: null,
+      };
+      const candidates = (f: Partial<ListFilters>) =>
+        h.store.transaction(async (tx) =>
+          rollback(
+            await h.store.listCandidates(tx, {
+              filters: { ...filters, ...f },
+              position: null,
+              person: "ana",
+              limit: 100,
+            }),
+          ),
+        );
+      const all = await candidates({});
+      expect(
+        all.find((c) => c.summary.id === artifact.id)?.summary,
+      ).toMatchObject({
+        tags: ["approved", "hotfix", "long-term-plan"],
+        flowRun: {
+          id: shipped.flowRun,
+          flow: { id: "ship", name: "Ship", version: 1 },
+          state: "running",
+        },
+        finishedFlowRuns: [
+          {
+            id: started.flowRun,
+            flow: { id: "plan", name: "Plan", version: 1 },
+            finishedAt: "2026-12-09T12:00:00.000Z",
+          },
+        ],
+      });
+      expect(
+        all.find((c) => c.summary.id === other.artifact)?.summary,
+      ).toMatchObject({ tags: [], finishedFlowRuns: [] });
+      const ids = async (f: Partial<ListFilters>) =>
+        (await candidates(f)).map((c) => c.summary.id);
+      expect(await ids({ tag: "hotfix" })).toEqual([artifact.id]);
+      expect(await ids({ tag: "draft" })).toEqual([]);
+      expect(await ids({ finishedFlow: "plan" })).toEqual([artifact.id]);
+      expect(await ids({ finishedFlow: "ship" })).toEqual([]);
+      expect(await ids({ flow: "plan" })).toEqual([]);
+      expect(
+        await ids({ flow: "ship", tag: "approved", finishedFlow: "plan" }),
+      ).toEqual([artifact.id]);
+      await h.store.transaction(async (tx) => {
+        await h.store.apply(tx, artifact.id, [
+          { kind: "set-artifact-tags", artifact: artifact.id, tags: ["x"] },
+        ]);
+        return rollback(null);
+      });
+      expect((await load(h, artifact.id))?.tags).toEqual([
+        "approved",
+        "hotfix",
+        "long-term-plan",
+      ]);
     });
 
     /** The idea flow through its form and the first round's valid result. */
@@ -1248,6 +1379,7 @@ export function studioStoreContract<Tx>(
         createdAt: "2026-12-09T11:00:00.000Z",
         title: null,
         titleEditedByPerson: false,
+        tags: [],
         currentFlowRun: null,
         archivedAt,
         archivedBy: "caio",

@@ -22,6 +22,7 @@ const artifactOf = (runs: readonly FlowRun[]): Artifact => ({
   createdAt: "2026-12-08T00:00:00.000Z",
   title: null,
   titleEditedByPerson: false,
+  tags: [],
   archivedAt: null,
   archivedBy: null,
   library: { files: [], revision: 0 },

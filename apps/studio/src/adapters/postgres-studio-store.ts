@@ -57,6 +57,7 @@ async function readArtifact(
     created_at: string;
     title: string | null;
     title_edited_by_person: boolean;
+    tags: string[];
     current_flow_run: string | null;
     archived_at: string | null;
     archived_by: string | null;
@@ -249,6 +250,7 @@ async function readArtifact(
     createdAt: row.created_at,
     title: row.title,
     titleEditedByPerson: row.title_edited_by_person,
+    tags: row.tags,
     currentFlowRun: row.current_flow_run,
     archivedAt: row.archived_at,
     archivedBy: row.archived_by,
@@ -360,7 +362,7 @@ async function readArtifact(
 }
 
 const artifactColumns = `id::text, created_by, ${iso("created_at")} as created_at, title, title_edited_by_person,
-  current_flow_run::text, ${iso("archived_at")} as archived_at, archived_by, selection_revision`;
+  tags, current_flow_run::text, ${iso("archived_at")} as archived_at, archived_by, selection_revision`;
 
 async function applyChange(tx: Tx, change: Change): Promise<void> {
   switch (change.kind) {
@@ -384,6 +386,10 @@ async function applyChange(tx: Tx, change: Change): Promise<void> {
     case "set-artifact-title":
       await tx`update quatilo.artifacts set title = ${change.title},
         title_edited_by_person = ${change.human} where id = ${change.artifact}`;
+      return;
+    case "set-artifact-tags":
+      await tx`update quatilo.artifacts set tags = ${[...change.tags]}::text[]
+        where id = ${change.artifact}`;
       return;
     case "set-artifact-archived":
       await tx`update quatilo.artifacts set archived_at = ${change.archivedAt},
@@ -624,6 +630,7 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
         {
           id: string;
           title: string | null;
+          tags: string[];
           created_by: string;
           created_at: string;
           updated_at: string;
@@ -637,6 +644,11 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
           current_version: number | null;
           reacted: boolean;
           fields: { readOnly: boolean; required: boolean; input: unknown }[];
+          finished_runs: {
+            id: string;
+            flow: { id: string; name: string; version: number };
+            finishedAt: string;
+          }[];
           stopped_executions: string[];
           stopped_details: {
             executionRun: string;
@@ -650,7 +662,7 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
           }[];
         }[]
       >`
-        select a.id::text, a.title, a.created_by,
+        select a.id::text, a.title, a.tags, a.created_by,
           to_char(a.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
           to_char(a.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at,
           ${tx.unsafe(iso("a.archived_at"))} as archived_at, a.archived_by,
@@ -670,6 +682,15 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
             where vf.flow_run = f.id and vf.step_index = f.current_step
               and vf.number = s.current_version
           ), '[]'::jsonb) as fields,
+          coalesce((
+            select jsonb_agg(jsonb_build_object(
+              'id', fr.id::text,
+              'flow', jsonb_build_object('id', fr.flow->'id', 'name', fr.flow->'name',
+                'version', fr.flow->'version'),
+              'finishedAt', ${tx.unsafe(iso("fr.finished_at"))}) order by fr.finished_at, fr.ordinal)
+            from quatilo.flow_runs fr
+            where fr.artifact = a.id and fr.state = 'finished'
+          ), '[]'::jsonb) as finished_runs,
           coalesce(stopped.executions, array[]::text[]) as stopped_executions,
            coalesce(stopped.details, '[]'::jsonb) as stopped_details,
            coalesce((
@@ -720,6 +741,10 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
         where (${query.filters.archive} = 'all' or
           (a.archived_at is not null) = (${query.filters.archive} = 'archived'))
           and (${query.filters.flow}::text is null or f.flow->>'id' = ${query.filters.flow})
+          and (${query.filters.tag ?? null}::text is null or a.tags @> array[${query.filters.tag ?? null}::text])
+          and (${query.filters.finishedFlow ?? null}::text is null or exists (
+            select 1 from quatilo.flow_runs fr where fr.artifact = a.id
+              and fr.state = 'finished' and fr.flow->>'id' = ${query.filters.finishedFlow ?? null}))
           and (${query.filters.step}::text is null or
             (f.state = 'running' and f.flow->'steps'->f.current_step->>'id' = ${query.filters.step}))
           and (not ${query.filters.executionStopped ?? false} or stopped.details is not null)
@@ -738,6 +763,7 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
           summary: {
             id: row.id,
             title: row.title,
+            tags: row.tags,
             createdBy: row.created_by,
             createdAt: row.created_at,
             updatedAt: row.updated_at,
@@ -771,6 +797,7 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
                             version: row.current_version,
                           },
                   },
+            finishedFlowRuns: row.finished_runs,
           },
           position: { createdAt: row.created_at, id: row.id },
           requiredRoles: decl?.rule.roles ?? [],

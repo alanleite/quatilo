@@ -2,6 +2,7 @@ type Fact = Readonly<Record<string, unknown>>;
 
 const fields: Readonly<Record<string, readonly string[]>> = {
   "artifact.title-changed": ["title"],
+  "artifact.tags-changed": ["flow", "step", "added", "removed", "tags"],
   "artifact.file-changed": ["file", "name", "action"],
   "artifact-file.added": ["file", "name", "step", "round"],
   // Who and when are the actor and the time.

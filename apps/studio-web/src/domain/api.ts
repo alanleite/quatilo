@@ -228,6 +228,8 @@ export type Artifact = Readonly<{
   archived?: boolean;
   archivedAt?: string | null;
   archivedBy?: string | null;
+  /** The tags the artifact's flows gave it, sorted (specs/109-artifact-tags); absent reads as none. */
+  tags?: readonly string[];
   /** Each flow that ran on the artifact, and whether one of its runs finished. */
   flows: readonly Readonly<{ id: string; name: string; finished: boolean }>[];
   flowRuns: readonly FlowRun[];
@@ -436,6 +438,14 @@ export type ArtifactSummary = Readonly<{
   archived: boolean;
   archivedAt: string | null;
   archivedBy: string | null;
+  /** The tags the artifact's flows gave it, sorted (specs/109-artifact-tags); absent reads as none. */
+  tags?: readonly string[];
+  /** The flow runs that finished on the artifact, in the order they finished; absent reads as none. */
+  finishedFlowRuns?: readonly Readonly<{
+    id: string;
+    flow: Readonly<{ id: string; name: string; version: number }>;
+    finishedAt: string;
+  }>[];
   /** The artifact's unresolved stopped executions, when it has any. */
   stoppedExecutions?: readonly Readonly<{
     executionRun: string;

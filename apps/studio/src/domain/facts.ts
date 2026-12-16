@@ -157,5 +157,25 @@ export const stepFinished = (
     input,
   );
 
+/** The artifact's tags changed as its flow declares, at the run's start (`stepIndex` null) or when a step finished. */
+export const tagsChanged = (
+  env: Envelope,
+  input: Readonly<{
+    stepIndex: number | null;
+    added: readonly string[];
+    removed: readonly string[];
+    tags: readonly string[];
+  }>,
+) =>
+  fact("artifact.tags-changed", env, {
+    flow: env.run.flow.id,
+    ...(input.stepIndex === null
+      ? {}
+      : { step: stepId(env.run, input.stepIndex) }),
+    added: [...input.added],
+    removed: [...input.removed],
+    tags: [...input.tags],
+  });
+
 export const flowRunFinished = (env: Envelope) =>
   fact("flow-run.finished", env, { flow: env.run.flow.id });

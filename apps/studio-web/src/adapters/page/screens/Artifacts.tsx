@@ -362,6 +362,13 @@ export function ArtifactsView({
                 <li key={row.id} className="app-row">
                   <div>
                     <h3>{row.name}</h3>
+                    {row.tags.length > 0 ? (
+                      <p className="app-tags">
+                        {row.tags.map((tag) => (
+                          <Tag key={tag} tone="blue" label={tag} />
+                        ))}
+                      </p>
+                    ) : null}
                     <small>
                       By {row.createdBy} · {moment(row.createdAt)} UTC · changed{" "}
                       {moment(row.updatedAt)} UTC

@@ -18,6 +18,7 @@ const productionFiles = [
   "artifact-file.added.v1.json",
   "artifact.archived.v1.json",
   "artifact.file-changed.v1.json",
+  "artifact.tags-changed.v1.json",
   "artifact.title-changed.v1.json",
   "artifact.unarchived.v1.json",
   "execution-review.wait-changed.v1.json",

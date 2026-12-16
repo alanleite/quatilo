@@ -162,3 +162,9 @@ export {
   serviceSchema,
   validateServices,
 } from "./domain/workspace/services";
+export {
+  isTag,
+  tag,
+  tagMaxLength,
+  tagPattern,
+} from "./domain/workspace/tags";

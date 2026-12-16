@@ -321,6 +321,15 @@ export function describeArtifactEvent(event: ArtifactEvent): string {
       return `${prefix}archived the artifact`;
     case "artifact.unarchived":
       return `${prefix}brought the artifact back from the archive`;
+    case "artifact.tags-changed": {
+      const list = (value: unknown) =>
+        Array.isArray(value) ? value.map((tag) => text(tag)) : [];
+      const changes = [
+        ...list(event.added).map((tag) => `+${tag}`),
+        ...list(event.removed).map((tag) => `−${tag}`),
+      ];
+      return `${step ? `${step}: ` : ""}tags ${changes.join(" ") || "changed"}`;
+    }
     case "flow-run.started":
       return `${prefix}Flow ${name(event.flow) || "started"}${name(event.flow) ? " started" : ""}`;
     case "flow-run.finished":

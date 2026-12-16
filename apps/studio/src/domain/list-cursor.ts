@@ -17,6 +17,8 @@ const filtersSchema = z.strictObject({
   needsMe: z.boolean(),
   executionStopped: z.boolean().optional(),
   updatedSince: z.string().nullable(),
+  tag: z.string().min(1).max(255).nullable().optional(),
+  finishedFlow: z.string().min(1).max(255).nullable().optional(),
 });
 
 const cursorSchema = z.strictObject({
@@ -47,7 +49,9 @@ export function parseCursor(
       got.step !== filters.step ||
       got.needsMe !== filters.needsMe ||
       (got.executionStopped ?? false) !== (filters.executionStopped ?? false) ||
-      got.updatedSince !== filters.updatedSince
+      got.updatedSince !== filters.updatedSince ||
+      (got.tag ?? null) !== (filters.tag ?? null) ||
+      (got.finishedFlow ?? null) !== (filters.finishedFlow ?? null)
     )
       return null;
     return parsed.data.position;

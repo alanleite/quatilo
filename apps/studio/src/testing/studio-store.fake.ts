@@ -15,6 +15,7 @@ const none: Artifact = {
   createdAt: "",
   title: null,
   titleEditedByPerson: false,
+  tags: [],
   currentFlowRun: null,
   archivedAt: null,
   archivedBy: null,
@@ -117,6 +118,7 @@ export function createFakeStudioStore(db: FakeDatabase): StudioStore<FakeTx> {
           const summary = {
             id: artifact.id,
             title: artifact.title,
+            tags: [...artifact.tags],
             createdBy: artifact.createdBy,
             createdAt: six(artifact.createdAt),
             updatedAt: six(
@@ -148,6 +150,22 @@ export function createFakeStudioStore(db: FakeDatabase): StudioStore<FakeTx> {
                             version: step.currentVersion,
                           },
                   },
+            finishedFlowRuns: artifact.runs
+              .filter((r) => r.state === "finished" && r.finishedAt !== null)
+              .toSorted(
+                (a, b) =>
+                  (a.finishedAt ?? "").localeCompare(b.finishedAt ?? "") ||
+                  a.ordinal - b.ordinal,
+              )
+              .map((r) => ({
+                id: r.id,
+                flow: {
+                  id: r.flow.id,
+                  name: r.flow.name,
+                  version: r.flow.version,
+                },
+                finishedAt: r.finishedAt as string,
+              })),
           };
           return {
             summary,
@@ -197,6 +215,12 @@ export function createFakeStudioStore(db: FakeDatabase): StudioStore<FakeTx> {
               summary.flowRun?.flow.id === query.filters.flow) &&
             (query.filters.step === null ||
               summary.flowRun?.step?.id === query.filters.step) &&
+            (query.filters.tag == null ||
+              summary.tags.includes(query.filters.tag)) &&
+            (query.filters.finishedFlow == null ||
+              summary.finishedFlowRuns.some(
+                (r) => r.flow.id === query.filters.finishedFlow,
+              )) &&
             (!query.filters.executionStopped ||
               summary.stoppedExecutions !== undefined) &&
             (query.filters.updatedSince === null ||

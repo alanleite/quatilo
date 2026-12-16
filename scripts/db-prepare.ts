@@ -146,6 +146,10 @@ export const migrations: readonly Migration[] = [
     name: "dashboard-001-reader",
     text: readFileSync(join(repositoryRoot, migrationFiles[8]), "utf8"),
   },
+  {
+    name: "005-studio-artifact-tags",
+    text: readFileSync(join(repositoryRoot, migrationFiles[9]), "utf8"),
+  },
 ];
 
 export async function prepareDatabase(

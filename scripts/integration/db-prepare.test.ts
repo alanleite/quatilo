@@ -137,9 +137,12 @@ test("the archive migration preserves V0 data and permits an archived waiting fl
     await prepareDatabase(sql, undefined, undefined, { coordinated: true }),
   ).toBe("migrated");
   const after = await sql`
-    select md5((to_jsonb(a) - 'updated_at' - 'selection_revision')::text) as hash
+    select md5((to_jsonb(a) - 'updated_at' - 'selection_revision' - 'tags')::text) as hash
     from quatilo.artifacts a where id = ${artifact}`;
   expect(after).toEqual(before);
+  expect([
+    ...(await sql`select tags from quatilo.artifacts where id = ${artifact}`),
+  ]).toEqual([{ tags: [] }]);
   const locked = await sql.begin(async (tx) => {
     await tx`set local role quatilo_components`;
     return tx`select archived_at from quatilo.lock_artifact_archive(${artifact}::uuid)`;
@@ -491,10 +494,13 @@ test("upgrading a database an earlier version prepared creates the dashboard's u
   await sql.unsafe(
     "drop role quatilo_dashboard, quatilo_studio, quatilo_components, quatilo_owner",
   );
-  const earlier = migrations.filter(
-    (migration) => migration.name !== "dashboard-001-reader",
+  const earlier = migrations.slice(
+    0,
+    migrations.findIndex(
+      (migration) => migration.name === "dashboard-001-reader",
+    ),
   );
-  expect(earlier).toHaveLength(migrations.length - 1);
+  expect(earlier.length).toBeGreaterThan(0);
   await prepareDatabase(sql, undefined, undefined, {
     coordinated: true,
     migrations: earlier,
@@ -523,6 +529,9 @@ test("upgrading a database an earlier version prepared creates the dashboard's u
     (
       await sql`select name from quatilo.schema_history order by position desc limit 1`
     )[0]?.name,
-  ).toBe("dashboard-001-reader");
+  ).toBe(migrations.at(-1)?.name);
+  expect([
+    ...(await sql`select name from quatilo.schema_history where name = 'dashboard-001-reader'`),
+  ]).toHaveLength(1);
   await recreateDatabase(sql, undefined, undefined, { baselineOnly: true });
 });

@@ -99,6 +99,14 @@ An artifact's library is read with `GET /artifacts/{artifact}/files`, attached w
 **Downloads**\
 A link cannot carry the token, so the app downloads with `fetch` and the header and saves the bytes. Library downloads come with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`, which a proxy keeps.
 
+## Kinds of work
+
+**Tags tell work apart**\
+Reading an artifact and each summary of the versioned list carry the artifact's `tags`, the tags its flows gave it, as [Studio](/architecture/studio#the-parts) describes. An app that gives a kind of work its own interface, such as a short screen for a `hotfix` and a long one for a `long-term-plan`, decides by tag, never by the flow's name or the title, and shows a tag it does not know as plain text. `GET /v1/artifacts?tag=hotfix` lists only the artifacts that carry the tag; a text out of the tag format answers 400 `invalid-request`.
+
+**Where the artifact has been**\
+A summary's `flowRun` is the flow run going now when its `state` is `running`, since an artifact has at most one going and it is always the latest; otherwise it is the latest finished one. `finishedFlowRuns` lists every flow run that finished on the artifact, oldest first, with its flow and when it finished. `GET /v1/artifacts?finishedFlow=plan` lists the artifacts where `plan` finished, whatever runs on them now; `flow` instead filters by the flow of the current or latest flow run. Each tag change also reaches the artifact's activity as an `artifact.tags-changed` event.
+
 ## Navigation
 
 The stages, boards and journey of the Studio web app come from `studio-navigation.json` in the workspace, or a bundled default, as [Studio](/architecture/studio#studio-api) describes in "The web app's navigation". It is the web app's file, not Studio's: the web app's server reads it and puts it in the page, and the API does not serve it. An app may read the same file, with the format its [bundled default](https://github.com/alanleite/quatilo/blob/main/apps/studio-web/src/adapters/page/navigation.json) and [`navigation.ts`](https://github.com/alanleite/quatilo/blob/main/apps/studio-web/src/domain/navigation.ts) show, or arrange its screens its own way from `GET /flows`.

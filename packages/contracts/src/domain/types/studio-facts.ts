@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineEventType } from "../define";
 import { launchChoice } from "../managed-launch";
 import { contentHashPattern, safeNamePattern } from "../runner/step-request";
+import { tag } from "../workspace/tags";
 
 /**
  * Studio's facts (docs/architecture/studio.md, "Facts Studio writes";
@@ -87,6 +88,24 @@ export const studioFactTypes = [
     requires: ["artifact"],
     person: true,
     payload: { title: z.string().min(1) },
+  }),
+  /**
+   * Studio changed the artifact's tags as the flow run's copy of its flow
+   * declares: the flow's tags when the run starts, without `step`, or a
+   * step's tags when it finishes. `tags` is the whole set after the change,
+   * sorted; a change that leaves the set as it was is not recorded
+   * (specs/109-artifact-tags).
+   */
+  studioFact("artifact.tags-changed", {
+    requires: ["artifact", "flowRun"],
+    component: true,
+    payload: {
+      flow: step,
+      step: step.optional(),
+      added: z.array(tag),
+      removed: z.array(tag),
+      tags: z.array(tag),
+    },
   }),
   /** A person archived the artifact: who and when are the actor and the time. */
   studioFact("artifact.archived", {

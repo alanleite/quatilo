@@ -363,12 +363,13 @@ test("quatilo up starts both components with App settings outside their sessions
         select username from quatilo.accounts`;
       expect(accounts.map((a) => a.username)).toEqual(["ana"]);
       const [artifactAfter] = await again<
-        { hash: string; selection_revision: string }[]
+        { hash: string; selection_revision: string; tags: string[] }[]
       >`
-        select md5((to_jsonb(a) - 'updated_at' - 'selection_revision')::text) as hash,
-          selection_revision::text from quatilo.artifacts a where id = ${artifact}`;
+        select md5((to_jsonb(a) - 'updated_at' - 'selection_revision' - 'tags')::text) as hash,
+          selection_revision::text, tags from quatilo.artifacts a where id = ${artifact}`;
       expect(artifactAfter?.hash).toEqual(artifactBefore?.hash);
       expect(artifactAfter?.selection_revision).toBe("0");
+      expect(artifactAfter?.tags).toEqual([]);
       const [dataAfter] = await again<{ hash: string }[]>`
         select md5(
           (select row_to_json(f)::text from quatilo.flow_runs f where id = ${flowRun}) ||
@@ -403,6 +404,7 @@ test("quatilo up starts both components with App settings outside their sessions
         { name: "004-managed-launches" },
         { name: "fact-log-001-launch-decision" },
         { name: "dashboard-001-reader" },
+        { name: "005-studio-artifact-tags" },
         { name: "005-synthetic" },
       ]);
       expect([
