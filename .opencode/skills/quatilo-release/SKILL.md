@@ -12,12 +12,12 @@ Pushing a tag publishes to everyone. Never create or push a tag without the main
 1. From any checkout of the repository, with a work folder outside it:
 
    ```sh
-   git fetch origin main --tags
+   git fetch origin main 'refs/tags/v*:refs/tags/v*'
    work="$(mktemp -d)"
    bun scripts/release-changelog.ts plan > "$work/plan.json"
    ```
 
-   The plan names the last version (`previous`), the `head` of `origin/main` and one entry per pull request merged since, or per commit pushed without one. Check that the Release run of `main` for the head, or for the newest commit before it that changed more than docs, succeeded: `gh run list --workflow release.yml --branch main --limit 5`.
+   Fetch only version tags: a clone that also follows another remote may hold an unrelated tag of the same name, which `--tags` refuses to replace. The plan names the last version (`previous`), the `head` of `origin/main` and one entry per pull request merged since, or per commit pushed without one. Check that the Release run of `main` for the head, or for the newest commit before it that changed more than docs, succeeded: `gh run list --workflow release.yml --branch main --limit 5`.
 
 2. Classify every entry in `$work/classes.json`, keyed by the entry's `key`: `added` (something new a person can use), `changed` (existing behavior or docs a person relies on changed), `fixed` (a defect corrected) or `omit` (nothing a release ships changes, such as repository tooling, CI or tests). Read the pull request with `gh pr view <number> --json title,body,files` when its title is not enough.
 
