@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@quatilo/contracts": "workspace:*",
-    "postgres": "4.2.0"
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "@quatilo/fact-log": "workspace:*",
