@@ -19,6 +19,7 @@ test("observes only deliveries under files/, excludes unsupported files, and pre
       { path: "files", hash: text, size: 5 },
       { path: "files/nested/report.md", hash: text, size: 5 },
       { path: "files/index.html", hash: html, size: 13 },
+      { path: "files/fields.json", hash: fields, size: 13 },
     ],
     false,
   );
