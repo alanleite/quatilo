@@ -120,6 +120,46 @@ export const pairInputFlow = {
   })),
 };
 
+/**
+ * Two skill-free form steps, each finished by one person; an engineer may
+ * reopen a finished one, which opens its next version from its fields
+ * (specs/110-reopen-step).
+ */
+export const briefFlow = {
+  version: 1,
+  id: "brief",
+  name: "Brief",
+  reopen: { roles: ["engineering"] },
+  steps: [
+    {
+      id: "draft",
+      name: "Draft",
+      fields: [
+        {
+          name: "goal",
+          component: "textarea",
+          props: { label: "Goal" },
+          required: true,
+        },
+      ],
+      rule: { minPeople: 1 },
+    },
+    {
+      id: "review",
+      name: "Review",
+      fields: [
+        {
+          name: "verdict",
+          component: "text",
+          props: { label: "Verdict" },
+          required: true,
+        },
+      ],
+      rule: { minPeople: 1 },
+    },
+  ],
+} as const;
+
 /** One skill-free form step: a person fills the idea and approves it. */
 export const noteFlow = {
   version: 1,

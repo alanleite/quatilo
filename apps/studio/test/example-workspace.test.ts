@@ -175,9 +175,17 @@ test("the bet cycle and standalone examples load with their prerequisites", () =
   ]);
   expect(flows.map((f) => [f.id, f.tags ?? []])).toEqual([
     ["bet", []],
-    ["change", []],
+    ["change", ["feature"]],
     ["feedback", []],
     ["fix", ["hotfix"]],
+    ["idea", []],
+    ["learning", []],
+  ]);
+  expect(flows.map((f) => [f.id, f.reopen?.roles ?? []])).toEqual([
+    ["bet", []],
+    ["change", ["engineering"]],
+    ["feedback", []],
+    ["fix", ["engineering"]],
     ["idea", []],
     ["learning", []],
   ]);

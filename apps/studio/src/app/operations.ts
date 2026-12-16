@@ -9,6 +9,7 @@ import {
   addComment,
   react,
   renameArtifact,
+  reopenStep,
   retryRound,
   saveInput,
   startFlowRun,
@@ -19,6 +20,13 @@ import type { ArtifactSummary } from "../domain/list.ts";
 import { encodeCursor } from "../domain/list-cursor.ts";
 import { needsAction } from "../domain/list-eligibility.ts";
 import type { ListQuery } from "../domain/list-query.ts";
+import {
+  type ExecutionHold,
+  type ReopenOption,
+  reopenIds,
+  reopenOption,
+  reopenRolesOf,
+} from "../domain/reopen.ts";
 import { startable } from "../domain/requires.ts";
 import { resolutionRequest } from "../domain/resolution.ts";
 import {
@@ -31,8 +39,11 @@ import {
 import type { ReactionKind } from "../domain/rule.ts";
 import {
   type CommentAnchor,
+  type Artifact,
   type Decided,
+  type FlowRun,
   findRun,
+  newestRun,
   versionOf,
 } from "../domain/run.ts";
 import { artifactView, stepView, versionView } from "../domain/view.ts";
@@ -86,7 +97,9 @@ export async function startFlow<Tx>(
 export const listArtifacts = <Tx>(ports: StudioPorts<Tx>, archived = false) =>
   ports.store.transaction(async (tx) => ({
     commit: false,
-    result: (await ports.store.listArtifacts(tx, archived)).map(artifactView),
+    result: (await ports.store.listArtifacts(tx, archived)).map((artifact) =>
+      artifactView(artifact),
+    ),
   }));
 
 export async function listArtifactSummaries<Tx>(
@@ -246,6 +259,37 @@ async function restartInputs<Tx>(
   };
 }
 
+/** Whether the caller may reopen each finished step of the artifact's newest flow run, and why not. */
+function reopenOf(
+  artifact: Artifact,
+  person: string,
+  roles: readonly string[] | { problems: readonly string[] } | null,
+  reopenRoles: ReadonlyMap<string, readonly string[]>,
+  hold: ExecutionHold,
+) {
+  const newest = newestRun(artifact);
+  return (run: FlowRun, stepIndex: number): ReopenOption | undefined =>
+    run.id !== newest?.id || run.steps[stepIndex]?.state !== "finished"
+      ? undefined
+      : isProblems(roles)
+        ? {
+            canReopen: false as const,
+            reason: {
+              code: "workspace-invalid",
+              message: "the workspace's teams cannot be read",
+            },
+          }
+        : reopenOption({
+            artifact,
+            run,
+            stepIndex,
+            person,
+            roles: roles ?? [],
+            reopenRoles: reopenRoles.get(run.flow.id),
+            hold,
+          });
+}
+
 /**
  * One artifact, with every flow and whether it can start there now, none
  * when the flows cannot be read, and its execution runs with whether the
@@ -258,21 +302,34 @@ export async function readArtifact<Tx>(
 ) {
   const loaded = await readFlows(ports);
   const flows = isRefusal(loaded) ? [] : loaded.flows;
-  const found = await ports.store.transaction(async (tx) => {
+  const { runs, roles, restartRoles } = await restartInputs(ports, id, person);
+  const found = await ports.store.transaction<
+    | Refusal
+    | (ReturnType<typeof artifactView> &
+        Readonly<{ startable: ReturnType<typeof startable> }>)
+  >(async (tx) => {
     const artifact = await ports.store.loadArtifact(tx, id, false);
+    if (artifact === null)
+      return {
+        commit: false,
+        result: refusal("not-found", `no artifact ${id}`),
+      };
+    const reopen = reopenOf(
+      artifact,
+      person,
+      roles,
+      reopenRolesOf(flows),
+      await ports.store.executionHold(tx, id),
+    );
     return {
       commit: false,
-      result:
-        artifact === null
-          ? refusal("not-found", `no artifact ${id}`)
-          : {
-              ...artifactView(artifact),
-              startable: startable(flows, artifact),
-            },
+      result: {
+        ...artifactView(artifact, reopen),
+        startable: startable(flows, artifact),
+      },
     };
   });
   if (isRefusal(found)) return found;
-  const { runs, roles, restartRoles } = await restartInputs(ports, id, person);
   const held = isProblems(roles) ? [] : (roles ?? []);
   const launches = await ports.store.transaction(async (tx) => ({
     commit: false,
@@ -528,23 +585,51 @@ export async function readStep<Tx>(
   flowRun: string,
   step: string,
 ) {
-  const [artifact, roles] = await Promise.all([
+  const [loaded, roles] = await Promise.all([
     ports.store.transaction(async (tx) => {
       const id = await ports.store.artifactOfFlowRun(tx, flowRun);
+      const artifact =
+        id === null ? null : await ports.store.loadArtifact(tx, id, false);
+      const run = artifact === null ? undefined : findRun(artifact, flowRun);
+      const index = run?.flow.steps.findIndex((s) => s.id === step) ?? -1;
+      // Only a finished step of the newest run may be reopened, so only
+      // then are the executions and the flows read.
+      const reopenable =
+        artifact !== null &&
+        run !== undefined &&
+        newestRun(artifact)?.id === run.id &&
+        run.steps[index]?.state === "finished";
       return {
         commit: false,
-        result:
-          id === null ? null : await ports.store.loadArtifact(tx, id, false),
+        result: {
+          artifact,
+          run,
+          index,
+          hold: reopenable
+            ? await ports.store.executionHold(tx, artifact.id)
+            : null,
+        },
       };
     }),
     ports.roles.rolesOf(person),
   ]);
-  const run = artifact === null ? undefined : findRun(artifact, flowRun);
+  const { artifact, run, index, hold } = loaded;
   const callerRoles = isProblems(roles) ? undefined : (roles ?? []);
+  const flows = hold === null ? null : await readFlows(ports);
+  const reopen =
+    artifact === null || run === undefined || hold === null || flows === null
+      ? undefined
+      : reopenOf(
+          artifact,
+          person,
+          roles,
+          reopenRolesOf(isRefusal(flows) ? [] : flows.flows),
+          hold,
+        )(run, index);
   const view =
     run === undefined
       ? undefined
-      : stepView(run, step, person, callerRoles, artifact?.library);
+      : stepView(run, step, person, callerRoles, artifact?.library, reopen);
   return view ?? refusal("not-found", "no such flow run or step");
 }
 
@@ -649,3 +734,68 @@ export const retry = <Tx>(
 
 export const readRevision = <Tx>(ports: StudioPorts<Tx>, artifact: string) =>
   ports.store.revision(artifact);
+
+/**
+ * Reopens a finished step of the artifact's newest flow run with the
+ * person's roles now and the roles the flow names under `reopen` in the
+ * workspace now, with the artifact's row locked, so no execution starts
+ * from the reopened run's end in between (specs/110-reopen-step).
+ */
+export async function reopen<Tx>(
+  ports: StudioPorts<Tx>,
+  input: Readonly<{
+    person: string;
+    flowRun: string;
+    step: string;
+    reason: string;
+  }>,
+): Promise<Readonly<{ artifact: string; flowRun: string }> | Refusal> {
+  const [roles, loaded] = await Promise.all([
+    ports.roles.rolesOf(input.person),
+    readFlows(ports),
+  ]);
+  if (isProblems(roles))
+    return refusal(
+      "workspace-invalid",
+      "the workspace's teams cannot be read",
+      roles.problems,
+    );
+  const reopenRoles = reopenRolesOf(isRefusal(loaded) ? [] : loaded.flows);
+  const context = await contextOf(ports);
+  return ports.store.transaction<
+    Readonly<{ artifact: string; flowRun: string }> | Refusal
+  >(async (tx) => {
+    const id = await ports.store.artifactOfFlowRun(tx, input.flowRun);
+    const artifact =
+      id === null ? null : await ports.store.loadArtifact(tx, id, true);
+    const run =
+      artifact === null ? undefined : findRun(artifact, input.flowRun);
+    if (artifact === null || run === undefined)
+      return {
+        commit: false,
+        result: refusal("not-found", "no such flow run or step"),
+      };
+    const decided = reopenStep(
+      artifact,
+      {
+        ...input,
+        roles: roles ?? [],
+        reopenRoles: reopenRoles.get(run.flow.id),
+        hold: await ports.store.executionHold(tx, artifact.id),
+      },
+      {
+        ...context,
+        ids: [
+          ...context.ids,
+          ...Array.from({ length: reopenIds(run) }, () => ports.ids.next()),
+        ],
+      },
+    );
+    if (isRefusal(decided)) return { commit: false, result: decided };
+    await perform(ports, tx, artifact.id, decided);
+    return {
+      commit: true,
+      result: { artifact: decided.artifact, flowRun: decided.flowRun },
+    };
+  });
+}

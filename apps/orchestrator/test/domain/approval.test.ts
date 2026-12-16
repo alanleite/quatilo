@@ -6,7 +6,12 @@ import {
   selectedRollout,
 } from "../../src/domain/approval.ts";
 import type { Event } from "../../src/domain/facts.ts";
-import { approvedChange, studioFlowFacts } from "../../src/testing/fixtures.ts";
+import {
+  approvedChange,
+  reopenFacts,
+  studioFlowFacts,
+  uuid,
+} from "../../src/testing/fixtures.ts";
 
 const asRead = (events: readonly Event[]): ArtifactFact[] =>
   events.map((e, i) => ({
@@ -271,6 +276,215 @@ describe("approved versions (FR-008, CI-001)", () => {
     expect(approvedVersions(facts)).toEqual({
       refused:
         "the step plan of the flow change, version 1: no counted approval by a person",
+    });
+  });
+});
+
+// specs/110-reopen-step: a `version.approval-lost` cancels every earlier
+// `step.finished` of the same flow and step, so a session receives the new
+// flow run's approvals and those carried from before the reopened step.
+describe("approved versions after a reopening", () => {
+  const first = "fr-1";
+  const second = uuid(2);
+  const third = uuid(3);
+  const run = (
+    flowRun: string,
+    steps: Parameters<typeof studioFlowFacts>[0]["steps"],
+    from: number,
+    finishedFlow = true,
+  ) =>
+    studioFlowFacts({
+      artifact: "a",
+      flowRun,
+      flow: "change",
+      steps,
+      from,
+      finishedFlow,
+    });
+  const both = [{ step: "spec" }, { step: "plan" }];
+  const versionsOf = (approval: ReturnType<typeof approvedVersions>) =>
+    "versions" in approval
+      ? approval.versions.map((v) => [v.name, v.flowRun, v.version])
+      : approval;
+
+  test("reopening the last step: the spec carries over, and only the new plan's approval counts", () => {
+    const reopened = [
+      ...run(first, both, 100),
+      ...reopenFacts({
+        artifact: "a",
+        flowRun: first,
+        newFlowRun: second,
+        step: "plan",
+        lost: [{ step: "plan", number: 1 }],
+        from: 200,
+      }),
+    ];
+    expect(versionsOf(approvedVersions(asRead(reopened)))).toEqual([
+      ["change-spec", first, 1],
+    ]);
+    const approved = [
+      ...reopened,
+      ...run(second, [{ step: "plan", versions: 2 }], 300),
+    ];
+    expect(versionsOf(approvedVersions(asRead(approved)))).toEqual([
+      ["change-spec", first, 1],
+      ["change-plan", second, 2],
+    ]);
+    const approval = approvedVersions(asRead(approved));
+    expect(approval).toMatchObject({
+      versions: [
+        { flow: "change", step: "spec", flowRun: first },
+        { flow: "change", step: "plan", flowRun: second },
+      ],
+    });
+  });
+
+  test("reopening a middle step: both steps lose their approval and are handed from the new run", () => {
+    const facts = [
+      ...run(first, both, 100),
+      ...reopenFacts({
+        artifact: "a",
+        flowRun: first,
+        newFlowRun: second,
+        step: "spec",
+        lost: [
+          { step: "spec", number: 1 },
+          { step: "plan", number: 1 },
+        ],
+        from: 200,
+      }),
+    ];
+    expect(approvedVersions(asRead(facts))).toEqual({
+      refused: "the artifact has no finished flow step to execute",
+    });
+    const halfway = [...facts, ...run(second, [{ step: "spec" }], 300, false)];
+    expect(versionsOf(approvedVersions(asRead(halfway)))).toEqual([
+      ["change-spec", second, 1],
+    ]);
+    const done = [...facts, ...run(second, both, 300)];
+    expect(versionsOf(approvedVersions(asRead(done)))).toEqual([
+      ["change-spec", second, 1],
+      ["change-plan", second, 1],
+    ]);
+  });
+
+  test("nested reopenings: a step carried into the second run loses its approval when the third run reopens it", () => {
+    const facts = [
+      ...run(first, both, 100),
+      ...reopenFacts({
+        artifact: "a",
+        flowRun: first,
+        newFlowRun: second,
+        step: "plan",
+        lost: [{ step: "plan", number: 1 }],
+        from: 200,
+      }),
+      ...run(second, [{ step: "plan", versions: 2 }], 300),
+      ...reopenFacts({
+        artifact: "a",
+        flowRun: second,
+        newFlowRun: third,
+        step: "spec",
+        lost: [
+          { step: "spec", number: 1 },
+          { step: "plan", number: 2 },
+        ],
+        from: 400,
+      }),
+    ];
+    expect(approvedVersions(asRead(facts))).toEqual({
+      refused: "the artifact has no finished flow step to execute",
+    });
+    const done = [
+      ...facts,
+      ...run(
+        third,
+        [
+          { step: "spec", versions: 2 },
+          { step: "plan", versions: 3 },
+        ],
+        500,
+      ),
+    ];
+    expect(versionsOf(approvedVersions(asRead(done)))).toEqual([
+      ["change-spec", third, 2],
+      ["change-plan", third, 3],
+    ]);
+  });
+
+  test("an approval lost later never cancels a finish recorded after it", () => {
+    const facts = [
+      ...run(first, both, 100),
+      ...reopenFacts({
+        artifact: "a",
+        flowRun: first,
+        newFlowRun: second,
+        step: "plan",
+        lost: [{ step: "plan", number: 1 }],
+        from: 200,
+      }),
+      ...run(second, [{ step: "plan" }], 300),
+    ];
+    const other = studioFlowFacts({
+      artifact: "a",
+      flowRun: "fr-other",
+      flow: "fix",
+      steps: [{ step: "plan" }],
+      from: 600,
+    });
+    expect(versionsOf(approvedVersions(asRead([...facts, ...other])))).toEqual([
+      ["change-spec", first, 1],
+      ["change-plan", second, 1],
+      ["fix-plan", "fr-other", 1],
+    ]);
+  });
+
+  test("the rollout selection takes the new run's step, never the lost one", () => {
+    const hash = (n: number) => `sha256:${String(n).repeat(64)}`;
+    const rollout = (facts: readonly Event[], n: number) =>
+      facts.map((fact) =>
+        fact.type === "step.finished" &&
+        (fact.payload as { step?: unknown }).step === "spec"
+          ? {
+              ...fact,
+              payload: {
+                ...(fact.payload as Record<string, unknown>),
+                rollout: true,
+                files: [
+                  { path: "spec.md", hash: hash(n) },
+                  { path: "rollout.json", hash: hash(n) },
+                ],
+              },
+            }
+          : fact,
+      );
+    const reopened = [
+      ...rollout(run(first, both, 100), 1),
+      ...reopenFacts({
+        artifact: "a",
+        flowRun: first,
+        newFlowRun: second,
+        step: "spec",
+        lost: [
+          { step: "spec", number: 1 },
+          { step: "plan", number: 1 },
+        ],
+        from: 200,
+      }),
+    ];
+    expect(
+      selectedRollout(asRead(reopened), { flow: "change", step: "spec" }),
+    ).toHaveProperty("refused");
+    const facts = [...reopened, ...rollout(run(second, both, 300), 2)];
+    expect(
+      selectedRollout(asRead(facts), { flow: "change", step: "spec" }),
+    ).toEqual({
+      flowRun: second,
+      flow: "change",
+      step: "spec",
+      version: 1,
+      specHash: hash(2),
+      rolloutHash: hash(2),
     });
   });
 });

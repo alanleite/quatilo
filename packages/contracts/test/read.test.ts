@@ -62,6 +62,7 @@ const orchestratorFactNames = [
   "execution-review.wait-changed",
   "pull-request.branch-updated",
   "pull-request.merged",
+  "pull-request.closed",
   "execution-run.cancelled",
   "execution-run.stopped",
   "execution-run.resolved",

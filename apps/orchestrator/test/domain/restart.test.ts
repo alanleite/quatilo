@@ -155,4 +155,7 @@ test("restartRun gives a new id and leaves the run it names unchanged; only its 
       ],
     }),
   ).toBe("continue");
+  // A listener's run on a flow run a reopening started (specs/110-reopen-step).
+  expect(firstPrepare({ ...source, starts: [] }, true)).toBe("from-scratch");
+  expect(firstPrepare({ ...source, starts: [] }, false)).toBe("continue");
 });

@@ -1,7 +1,7 @@
 // The `session.run` work item a session step asks for, and the fixed
 // instructions the Orchestrator writes (specs/016-orchestrator/contracts/
 // session.md). The code host's token is never part of it.
-import type { SessionModels } from "@quatilo/contracts";
+import type { PullRequestText, SessionModels } from "@quatilo/contracts";
 import type { ApprovedVersion } from "./approval.ts";
 import { type Event, eventOf } from "./facts.ts";
 import { outcomeFile } from "./outcome.ts";
@@ -57,6 +57,8 @@ export function sessionRunEvent(
     workItem: string;
     time: string;
     causedBy: string | null;
+    /** The title, links and footer of the pull requests it ensures. */
+    pullRequest?: PullRequestText;
   }>,
 ): Event {
   const files = run.starts.flatMap((start) =>
@@ -92,7 +94,13 @@ export function sessionRunEvent(
           : [{ name: "execution", version: 1, files }]),
       ],
       input: inputFor(run, input.step, input.carried),
-      code: { branch: run.branch, prepare: input.prepare },
+      code: {
+        branch: run.branch,
+        prepare: input.prepare,
+        ...(input.pullRequest === undefined
+          ? {}
+          : { pullRequest: input.pullRequest }),
+      },
     },
   });
 }

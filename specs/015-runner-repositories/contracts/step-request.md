@@ -22,6 +22,8 @@ The schemas live in `packages/contracts` (`src/domain/runner/step-request.ts`, `
 
 **`code.branch`**: the artifact's branch, given whole by the requester; the Runner never composes it. One to 200 characters matching `^(?!HEAD$)(?!.*\.lock(?:/|$))[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*(?:/[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*)*$`: segments split by `/`, each runs of letters and digits joined by exactly one `.`, `_` or `-` (so `a.-b` and `a--b` are refused), no segment ending in `.lock`, and not `HEAD`. The Runner also refuses a branch equal to the base branch of any service.
 
+**`code.pullRequest`**: optional (added by [spec 110](../../110-reopen-step/spec.md)): `{ title, links, footer }`, the pull request's title in one line of at most 256 characters, Markdown links to the approved work, and the footer in one line. The Runner builds the description from the session's `pull-request.json` summary, `links`, the session's checks and `footer`, and sets the title and description again on an open pull request when the session wrote a valid `pull-request.json`. Without it, the Runner's earlier title and one-line description apply.
+
 **`code.prepare`**: how the Runner prepares each repository before the session.
 
 | Value | Prepares | Use |

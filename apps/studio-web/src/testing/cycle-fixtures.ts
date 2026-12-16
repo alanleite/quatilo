@@ -224,11 +224,13 @@ function artifact(
     id: `a${n}000000-0000-4000-8000-00000000000${n}`,
     createdBy,
     createdAt: `2026-12-0${n}T09:00:00.000Z`,
-    flows: runs.map((r) => ({
-      id: r.flow.id,
-      name: r.flow.name,
-      finished: r.state === "finished",
-    })),
+    flows: [...new Map(runs.map((r) => [r.flow.id, r.flow.name]))].map(
+      ([id, name]) => ({
+        id,
+        name,
+        finished: runs.some((r) => r.flow.id === id && r.state === "finished"),
+      }),
+    ),
     flowRuns: runs,
     startable: startable(
       runs.map((r) => r.flow.id),
@@ -262,6 +264,26 @@ export const specifying = artifact(4, "caio", [
 /** A fix being described, outside the journey. */
 export const fixing = artifact(5, "caio", [
   run("r5", 1, "fix", { step: "describe", state: "open" }),
+]);
+
+/**
+ * A bet whose decision bea reopened (specs/110-reopen-step): bet's first run
+ * is superseded and its second is at the decision again.
+ */
+export const reopenedBet = artifact(7, "ana", [
+  run("r7a", 1, "idea", null),
+  { ...run("r7b", 2, "bet", null), state: "superseded", supersededBy: "r7c" },
+  {
+    ...run("r7c", 3, "bet", { step: "decision", state: "open", version: 3 }),
+    startedBy: "bea",
+    reopened: {
+      flowRun: "r7b",
+      step: "decision",
+      reason: "The numbers changed after the pilot.",
+      by: "bea",
+      at: "2026-12-07T11:00:00.000Z",
+    },
+  },
 ]);
 
 /** A closed journey: learning finished. */

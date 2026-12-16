@@ -33,6 +33,7 @@ const sameRepository = (p: FakePull, owner: string, name: string) => {
 function pullJson(p: FakePull) {
   return {
     number: p.number,
+    title: p.title,
     html_url: pullUrl(p.repository, p.number),
     state: p.state === "open" ? "open" : "closed",
     merged: p.state === "merged",
@@ -115,6 +116,41 @@ export function startStandIn(control: CodeHostControl): StandIn {
       const pulls = control
         .pulls()
         .filter((p) => sameRepository(p, owner, name));
+      const repositoryOf = (number: number) =>
+        pulls.find((p) => p.number === number)?.repository;
+      if (
+        kind === "git" &&
+        a === "refs" &&
+        b === "heads" &&
+        request.method === "DELETE"
+      ) {
+        const branch = parts.slice(6).map(decodeURIComponent).join("/");
+        const repository =
+          pulls.find((p) => p.branch === branch)?.repository ??
+          pulls[0]?.repository;
+        if (repository === undefined)
+          return json(422, { message: "Reference does not exist" });
+        return control.apply.deleteBranch(repository, branch) === "deleted"
+          ? new Response(null, { status: 204 })
+          : json(422, { message: "Reference does not exist" });
+      }
+      if (
+        kind === "issues" &&
+        a !== undefined &&
+        b === "comments" &&
+        request.method === "POST"
+      ) {
+        const repository = repositoryOf(Number(a));
+        if (repository === undefined)
+          return json(404, { message: "Not Found" });
+        const body = (await request.json()) as { body?: unknown };
+        if (typeof body.body !== "string")
+          return json(422, { message: "body is required" });
+        const answer = control.apply.comment(repository, Number(a), body.body);
+        return answer === "commented"
+          ? json(201, { id: 1, body: body.body })
+          : json(404, { message: answer.refused });
+      }
       if (kind === undefined && request.method === "GET") {
         const repository = pulls[0]?.repository;
         if (repository === undefined)
@@ -150,6 +186,20 @@ export function startStandIn(control: CodeHostControl): StandIn {
         if (pull === undefined) return json(404, { message: "Not Found" });
         if (b === undefined && request.method === "GET")
           return json(200, pullJson(pull));
+        if (b === undefined && request.method === "PATCH") {
+          const body = (await request.json()) as { state?: unknown };
+          if (body.state !== "closed")
+            return json(422, { message: "unsupported change" });
+          const answer = control.apply.close(pull.repository, pull.number);
+          return answer === "closed"
+            ? json(
+                200,
+                pullJson(
+                  control.pull(pull.repository, pull.number) as FakePull,
+                ),
+              )
+            : json(422, { message: answer.refused });
+        }
         const body = (await request.json().catch(() => ({}))) as Record<
           string,
           string
@@ -178,6 +228,7 @@ export function startStandIn(control: CodeHostControl): StandIn {
             pull.number,
             body.sha ?? "",
             method,
+            body.commit_title,
           );
           if ("merged" in answer)
             return json(200, { sha: answer.merged, merged: true });

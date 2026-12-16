@@ -14,7 +14,7 @@ The Orchestrator takes a change from an approved plan to production, and judges 
 The Orchestrator only reacts to facts, through the [listeners](#listeners) in the workspace. No component, client or person calls it: Studio records what people ask for as facts, and the Orchestrator reads them, as [Communication](/architecture/communication) describes. Its archive-state check is in [Decisions](/architecture/decisions#decided).
 
 **Only approved work runs**\
-It executes only a version that finished by its step's rule, with every counted reaction an approval, and checks it again when it dispatches each step, as [Studio](/architecture/studio#reactions-and-approvals) describes.
+It executes only a version that finished by its step's rule, with every counted reaction an approval, and checks it again when it dispatches each step, as [Studio](/architecture/studio#reactions-and-approvals) describes. A `version.approval-lost` cancels every earlier `step.finished` of the same flow and step, so after a [reopening](/architecture/studio#reopening-a-step) a session receives the approvals of the new run and those carried over from before the reopened step, never the lost ones.
 
 **It never receives code**\
 Code travels only by Git. The Orchestrator considers only what is on the artifact's branch of each repository, through the code host, and never downloads, stores or passes code.
@@ -180,7 +180,7 @@ Before a step, the Runner prepares every repository the services declare on the 
 The session edits files in the repositories and nothing else: it sees each repository's files, with no Git history.
 
 **Committed and pushed after the step**\
-After the step, the Runner, outside the container, sees what changed in each repository, makes one commit per step in each repository that changed, pushes only to the artifact's branch and only where something changed, and opens that repository's pull request when it has none.
+After the step, the Runner, outside the container, sees what changed in each repository, makes one commit per step in each repository that changed, pushes only to the artifact's branch and only where something changed, and opens that repository's pull request when it has none. The work item names the pull request's title, the links to the approved work and its footer, as [Merge](#merge) describes under "Pull requests that read well".
 
 **A push only on the head it prepared**\
 A push is accepted only if the remote head of the artifact's branch is still the one the Runner prepared for that attempt; otherwise the attempt fails. So an attempt that is no longer current never pushes over a newer one.
@@ -215,6 +215,18 @@ The [Runner](/architecture/runner#code-sessions) prepares branches, pushes and o
 
 **Reviews required by the repository**\
 The Orchestrator reads GitHub's `reviewDecision` for the observed pull request head and pauses its merge timeout while the decision is `REVIEW_REQUIRED` or `CHANGES_REQUESTED`. The artifact shows the pull request and the wait. After the required reviews, the remaining timeout resumes for other blockers; when all conditions pass, the Orchestrator merges. A repository with no review requirement needs no person in the middle. The code-host review is distinct from a Quatilo approval, which is always a person's on a version. [Workspace](/product/workspace#what-each-folder-configures) describes how the company requires a GitHub review.
+
+**Pull requests that read well**\
+For every session step on the artifact's branch, the Orchestrator composes what the Runner needs to title and describe the pull requests:
+
+- **The title**: the artifact's title, from the last `flow-run.finished` or a later `artifact.title-changed`, or `Artifact <id>` without one. An execution's `pullRequest.titlePrefixes` maps tags to a prefix, and of the artifact's sorted tags, from its last `artifact.tags-changed`, the first one with a prefix goes before the title. The title is cut to 256 characters.
+- **The links**: Markdown links to the artifact and to each approved version the session receives, under the Studio web app's address `QUATILO_STUDIO_WEB_URL` in the workspace's `.env`, or the same lines without links when it is not set.
+- **The footer**: the execution run, the step and the step's attempt.
+
+The [Runner](/architecture/runner#code-sessions) puts the session's summary before the links and its checks after them. When a service merges by squash, the Orchestrator gives GitHub the pull request's title and number as the commit's title.
+
+**After a reopening**\
+The Orchestrator reacts to Studio's `step.reopened` by itself, as it does to a request to run again. From the artifact's latest execution run, it takes the branch, and for each service of the workspace it finds the open pull request from that branch to the base. It comments with who reopened which step of which flow and a link to the step, then closes the pull request, without the reason, which stays in Studio. It then deletes the branch. It records `pull-request.closed` for each pull request it closed, with whether it deleted the branch, caused by the `step.reopened`. A failure at the code host is a line for the operator, and the Orchestrator goes on reading facts. When the run that reopening started finishes, the execution run it starts prepares its first session step from scratch, so no code of the earlier implementation reaches it even when the branch was not deleted. Closing a pull request and commenting on it need the same pull request permission as opening one, and deleting the branch the same contents permission as pushing to it.
 
 **An explicit merge method**\
 When a service selects a method, the Orchestrator keeps it with the pull request for that execution. The Orchestrator's GitHub credential needs access to the repository's merge settings and the target branch's active rules. At merge, the adapter reads both and confirms that the pull request still targets the intended base at the observed head. It uses only the configured method and records a refusal if it cannot verify that the host allows it. GitHub rechecks its own rules when it receives the merge request for that head.
@@ -332,10 +344,10 @@ A critical change is the one case where an engineer evaluates the generated code
 ## Facts
 
 **Facts it reads**\
-Every fact a listener names, such as Studio's `flow-run.finished`; the Runner's `run.attempt-ended`, to learn how each step ended; Studio's record of a request to run an execution again; and a person's launch decision.
+Every fact a listener names, such as Studio's `flow-run.finished`; the Runner's `run.attempt-ended`, to learn how each step ended; Studio's record of a request to run an execution again; Studio's `step.reopened`; and a person's launch decision.
 
 **Facts it writes**\
-An execution run started, each step started and ended with its outcome, a step sent back with what failed, an execution run cancelled with why: what failed, what a step needs, or the person who cancelled it, an execution run stopped for a person after a partial merge, each pull request merged, and an execution run finished. The execution facts' names and payloads are open. It also records `runner.lost`, as [Communication](/architecture/communication#runners) describes.
+An execution run started, each step started and ended with its outcome, a step sent back with what failed, an execution run cancelled with why: what failed, what a step needs, or the person who cancelled it, an execution run stopped for a person after a partial merge, each pull request merged, each pull request closed after a reopening, and an execution run finished. The execution facts' names and payloads are open. It also records `runner.lost`, as [Communication](/architecture/communication#runners) describes.
 
 `launch.admission-requested` records the completed execution's durable admission. Managed launch activity records queue and phase changes in `launch.progress-changed`, protection in `launch.protection-checked`, product results in `launch.comparison-recorded`, effects in `launch.effect-recorded`, and answers to Studio decisions in `launch.decision-answered`. Studio records `launch.decision-requested` against the current pending request.
 
@@ -350,7 +362,7 @@ Each port is a record of functions, with a real adapter and an in-memory fake th
 | Facts | Reads the facts it follows and the facts of an artifact, and writes its own | The fact log in `packages/fact-log` |
 | ContentStore | Reads the outcome file a session step wrote, by hash | PostgreSQL, through `packages/content-store` |
 | Workspace | Reads `listeners/`, `executions/`, `services/`, `scripts/` and `.env` | The local folder |
-| CodeHost | Reads pull requests and their checks, updates a branch and merges | GitHub; other code hosts later as plugins |
+| CodeHost | Reads pull requests and their checks, updates a branch, merges, comments on and closes a pull request, and deletes a branch | GitHub; other code hosts later as plugins |
 | CapabilityPlugins | Invokes capability providers and returns their validated results | The separate-process plugin host |
 | ExperimentSimulator | Invokes the experiment simulation | The disk-backed experiment simulator |
 | AlertDigest | Computes a digest of an alert message for operation identity | SHA-256 |

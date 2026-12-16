@@ -11,4 +11,5 @@ export const migrationFiles = [
   "packages/fact-log/sql/migrations/001-launch-decision.sql",
   "apps/dashboard/sql/migrations/001-dashboard-reader.sql",
   "apps/studio/sql/migrations/005-artifact-tags.sql",
+  "apps/studio/sql/migrations/006-reopen-step.sql",
 ] as const;

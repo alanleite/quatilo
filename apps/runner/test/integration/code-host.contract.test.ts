@@ -26,6 +26,12 @@ const start = (failing = false) => {
   return standIn;
 };
 
+const ownerAndNameOf = (repository: string) => {
+  const [, owner = "", name = ""] =
+    /github\.com\/([^/]+)\/([^/.]+)/.exec(repository) ?? [];
+  return { owner, name };
+};
+
 codeHostSuite("GitHub adapter against a local stand-in", async () => {
   const standIn = start();
   return {
@@ -33,10 +39,14 @@ codeHostSuite("GitHub adapter against a local stand-in", async () => {
     repository: (owner, name) => `https://github.com/${owner}/${name}.git`,
     failing: () => createGitHubCodeHost({ apiUrl: start(true).url, tokenFile }),
     pulls: async (repository) => {
-      const [, owner = "", name = ""] =
-        /github\.com\/([^/]+)\/([^/.]+)/.exec(repository) ?? [];
+      const { owner, name } = ownerAndNameOf(repository);
       return standIn.pulls(owner, name);
     },
+    text: async (repository, number) => {
+      const { owner, name } = ownerAndNameOf(repository);
+      return standIn.text(owner, name, number);
+    },
+    refuseUpdates: () => standIn.refuseUpdates(),
   };
 });
 
@@ -242,6 +252,85 @@ test("an uncertain PR creation is not replayed", async () => {
     });
     expect(result.kind).toBe("failed");
     expect(methods).toEqual(["GET", "POST"]);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("an update PATCHes the found pull request with the title and body; without update nothing is patched", async () => {
+  const standIn = start();
+  const host = createGitHubCodeHost({ apiUrl: standIn.url, tokenFile });
+  const ensure = (update?: boolean) =>
+    host.ensurePullRequest({
+      repository: "https://github.com/acme/shop.git",
+      branch: "quatilo/art-9",
+      base: "main",
+      title: update === true ? "feat: Readable" : "Quatilo: quatilo/art-9",
+      body: update === true ? "## Summary\n\nDone." : "Opened.",
+      ...(update === undefined ? {} : { update }),
+    });
+  expect((await ensure()).kind).toBe("opened");
+  expect((await ensure(false)).kind).toBe("found");
+  expect(standIn.requests().map((r) => r.method)).toEqual([
+    "GET",
+    "POST",
+    "GET",
+  ]);
+  expect(await ensure(true)).toMatchObject({ kind: "found", number: 1 });
+  const patch = standIn.requests().at(-1);
+  expect(patch).toEqual({
+    method: "PATCH",
+    path: "/repos/acme/shop/pulls/1",
+    authorization: `Bearer ${token}`,
+  });
+  expect(standIn.text("acme", "shop", 1)).toEqual({
+    title: "feat: Readable",
+    body: "## Summary\n\nDone.",
+  });
+});
+
+test("a 401 on the update invalidates the App token and still answers the pull request found", async () => {
+  let invalidated = 0;
+  const methods: string[] = [];
+  const server = Bun.serve({
+    hostname: "::1",
+    port: 0,
+    fetch(request) {
+      methods.push(request.method);
+      if (request.method === "GET")
+        return Response.json([
+          { number: 7, html_url: "https://github.example/acme/shop/pull/7" },
+        ]);
+      return new Response("no", { status: 401 });
+    },
+  });
+  try {
+    const host = createGitHubCodeHost({
+      apiUrl: server.url.origin,
+      credential: {
+        async get() {
+          return { token: "test-token" };
+        },
+        invalidate() {
+          invalidated++;
+        },
+      },
+    });
+    const result = await host.ensurePullRequest({
+      repository: "https://github.com/acme/shop.git",
+      branch: "quatilo/art-app",
+      base: "main",
+      title: "t",
+      body: "b",
+      update: true,
+    });
+    expect(result).toEqual({
+      kind: "found",
+      number: 7,
+      url: "https://github.example/acme/shop/pull/7",
+    });
+    expect(methods).toEqual(["GET", "PATCH"]);
+    expect(invalidated).toBe(1);
   } finally {
     server.stop(true);
   }

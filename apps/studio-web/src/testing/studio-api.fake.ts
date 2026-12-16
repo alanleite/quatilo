@@ -11,14 +11,18 @@ import {
   type Comment,
   type Flow,
   type FlowField,
+  type HistoryVersion,
   type Json,
   type ReactionKind,
+  type Reopened,
+  type ReopenOption,
   type Step,
   type StepState,
   type UpdateEvent,
 } from "../domain/api.ts";
 import type { StudioApi } from "../ports.ts";
 import {
+  briefFlow,
   catalogFile,
   followFlow,
   formFlow,
@@ -90,18 +94,25 @@ type StepRow = {
   inputs: Map<string, Json>;
   comments: Comment[];
   reactions: Reaction[];
+  /** The step's versions before `version`, kept when a reopening or a new version replaced them. */
+  earlier: HistoryVersion[];
 };
 
 type Run = {
   id: string;
   ordinal: number;
   flow: Flow;
-  state: "running" | "finished";
+  state: "running" | "finished" | "superseded";
   startedBy: string;
   startedAt: string;
   finishedAt: string | null;
+  reopened: Reopened | null;
+  supersededBy: string | null;
   steps: StepRow[];
 };
+
+/** The most characters a reopening's reason has after trimming (specs/110-reopen-step). */
+const reasonLimit = 10_000;
 
 type ArtifactRow = {
   id: string;
@@ -117,6 +128,7 @@ type ArtifactRow = {
 
 const asFlow = (
   yaml:
+    | typeof briefFlow
     | typeof formFlow
     | typeof pairFlow
     | typeof pairInputFlow
@@ -186,12 +198,26 @@ export function createFakeStudioApi(
     roles: [...m.roles],
   }));
   const flows = [
+    asFlow(briefFlow),
     asFlow(followFlow),
     asFlow(formFlow),
     asFlow(noteFlow),
     asFlow(pairFlow),
     asFlow(pairInputFlow),
   ];
+  /** The roles each flow lets reopen a step, read like Studio reads them from the workspace. */
+  const reopenRoles = new Map<string, readonly string[]>(
+    [
+      briefFlow,
+      followFlow,
+      formFlow,
+      noteFlow,
+      pairFlow,
+      pairInputFlow,
+    ].flatMap((yaml) =>
+      "reopen" in yaml ? [[yaml.id, [...yaml.reopen.roles]] as const] : [],
+    ),
+  );
   const tokens = new Map<string, string>();
   const artifacts: ArtifactRow[] = [];
   const libraries = new Map<
@@ -249,18 +275,107 @@ export function createFakeStudioApi(
       for (const r of a.runs) if (r.id === id) return { artifact: a, run: r };
     return undefined;
   };
+  const fieldsOf = (run: Run, index: number) =>
+    run.flow.steps[index]?.fields ?? [];
+  /** A version of a step as its history gives it. */
+  const historyOf = (
+    run: Run,
+    index: number,
+    row: StepRow,
+  ): HistoryVersion => ({
+    number: row.version ?? 1,
+    generationFiles: row.generationFiles,
+    ran: null,
+    fields: fieldsOf(run, index).map((f) => ({ ...f })),
+    files: [],
+    inputs: [...row.inputs.entries()].map(([key, value]) => {
+      const [p, field] = key.split("\u0000");
+      return { person: p ?? "", field: field ?? "", value };
+    }),
+    comments: row.comments.map((c) => ({ ...c })),
+    reactions: row.reactions.map(
+      ({ selectionRevision: _r, selectionFiles: _f, ...r }) => ({ ...r }),
+    ),
+  });
+  /** Opens a step's next version from its fields, keeping the one it had in its history. */
   const openStep = (run: Run, index: number, artifact: string) => {
     const row = run.steps[index];
     if (row) {
+      if (row.version !== null) {
+        row.earlier.push(historyOf(run, index, row));
+        row.inputs = new Map();
+        row.comments = [];
+        row.reactions = [];
+      }
       row.state = "open";
-      row.version = 1;
+      row.version = (row.version ?? 0) + 1;
       row.generationFiles = (libraries.get(artifact)?.files ?? [])
         .filter((file) => file.considered)
         .map(({ id, name }) => ({ id, name }));
     }
   };
-  const fieldsOf = (run: Run, index: number) =>
-    run.flow.steps[index]?.fields ?? [];
+  /** The artifact's newest flow run, the only one whose finished steps may be reopened. */
+  const newest = (artifact: ArtifactRow) =>
+    artifact.runs.toSorted((a, b) => b.ordinal - a.ordinal)[0];
+  /**
+   * Why `who` may not reopen a step now, in Studio's order; the fake runs no
+   * executions and merges no pull request, so it is never frozen or held.
+   */
+  const reopenRefusal = (
+    artifact: ArtifactRow,
+    run: Run,
+    row: StepRow,
+    who: string,
+  ): ApiRefusal | undefined => {
+    if (artifact.archivedAt !== null)
+      return apiRefusal(
+        409,
+        "artifact-archived",
+        "The artifact is archived; unarchive it before reopening a step.",
+      );
+    if (newest(artifact) !== run)
+      return apiRefusal(
+        409,
+        "flow-run-not-newest",
+        "Only a step of the artifact's newest flow run can be reopened.",
+      );
+    if (row.state !== "finished")
+      return apiRefusal(
+        409,
+        "step-not-finished",
+        "Only a finished step can be reopened.",
+      );
+    const roles = reopenRoles.get(run.flow.id) ?? [];
+    const held = members.find((m) => m.username === who)?.roles ?? [];
+    if (!roles.some((role) => held.includes(role)))
+      return apiRefusal(
+        403,
+        "role-required",
+        roles.length === 0
+          ? "This flow lets nobody reopen a step."
+          : `Reopening a step of this flow needs one of the roles ${roles.join(", ")}.`,
+      );
+    return undefined;
+  };
+  /** The `reopen` of a step: only on a finished step of the artifact's newest run. */
+  const reopenOf = (
+    artifact: ArtifactRow,
+    run: Run,
+    row: StepRow | undefined,
+    who: string,
+  ): { reopen?: ReopenOption } => {
+    if (row?.state !== "finished" || newest(artifact) !== run) return {};
+    const refused = reopenRefusal(artifact, run, row, who);
+    return {
+      reopen:
+        refused === undefined
+          ? { canReopen: true }
+          : {
+              canReopen: false,
+              reason: { code: refused.code, message: refused.message },
+            },
+    };
+  };
 
   /** Why a flow cannot start on an artifact, a new one when undefined, as Studio decides it. */
   const startRefusal = (
@@ -282,7 +397,8 @@ export function createFakeStudioApi(
       : apiRefusal(409, "requirements-unmet", "requirements-unmet", missing);
   };
 
-  const artifactView = (a: ArtifactRow): Artifact => ({
+  /** The artifact as Studio reads it; reading one (`who` given) adds whether each step can be reopened. */
+  const artifactView = (a: ArtifactRow, who?: string): Artifact => ({
     id: a.id,
     title: a.title,
     createdBy: a.createdBy,
@@ -306,11 +422,14 @@ export function createFakeStudioApi(
       startedBy: r.startedBy,
       startedAt: r.startedAt,
       finishedAt: r.finishedAt,
+      reopened: r.reopened,
+      supersededBy: r.supersededBy,
       steps: r.flow.steps.map((s, i) => ({
         id: s.id,
         name: s.name,
         state: r.steps[i]?.state ?? "waiting",
         version: r.steps[i]?.version ?? null,
+        ...(who === undefined ? {} : reopenOf(a, r, r.steps[i], who)),
       })),
     })),
   });
@@ -504,6 +623,8 @@ export function createFakeStudioApi(
         startedBy: who,
         startedAt: now(),
         finishedAt: null,
+        reopened: null,
+        supersededBy: null,
         steps: flow.steps.map(() => ({
           state: "waiting",
           version: null,
@@ -511,6 +632,7 @@ export function createFakeStudioApi(
           inputs: new Map(),
           comments: [],
           reactions: [],
+          earlier: [],
         })),
       };
       artifact.runs.push(run);
@@ -535,7 +657,7 @@ export function createFakeStudioApi(
         ? refusalOf.unauthenticated()
         : artifacts
             .filter((a) => (a.archivedAt !== null) === archived)
-            .map(artifactView),
+            .map((a) => artifactView(a)),
     artifactList: async (token, query) => {
       const who = person(token);
       if (who === undefined) return refusalOf.unauthenticated();
@@ -804,11 +926,12 @@ export function createFakeStudioApi(
         : refusalOf.notFound();
     },
     artifact: async (token, id) => {
-      if (person(token) === undefined) return refusalOf.unauthenticated();
+      const who = person(token);
+      if (who === undefined) return refusalOf.unauthenticated();
       const found = artifacts.find((a) => a.id === id);
       return found
         ? {
-            ...artifactView(found),
+            ...artifactView(found, who),
             executionRuns: [],
             startable: flows.map((f) => {
               const refused = startRefusal(f, found);
@@ -836,8 +959,9 @@ export function createFakeStudioApi(
       const { who, run, index, row } = s;
       const declared = run.flow.steps[index];
       const fields = fieldsOf(run, index);
-      const open = row.state === "open";
+      const open = row.state === "open" && run.state !== "superseded";
       const finished = row.state === "finished";
+      const reopen = reopenOf(s.artifact, run, row, who);
       const library = libraries.get(s.artifact.id);
       const revision = finished
         ? (row.reactions.at(-1)?.selectionRevision ?? 0)
@@ -896,23 +1020,10 @@ export function createFakeStudioApi(
         callerRoles: [
           ...(members.find((m) => m.username === who)?.roles ?? []),
         ],
-        history: finished
-          ? [
-              {
-                number: row.version ?? 1,
-                generationFiles: row.generationFiles,
-                ran: null,
-                fields: fields.map((f) => ({ ...f })),
-                files: [],
-                inputs: [...row.inputs.entries()].map(([key, value]) => {
-                  const [p, field] = key.split("\u0000");
-                  return { person: p ?? "", field: field ?? "", value };
-                }),
-                comments: row.comments.map((c) => ({ ...c })),
-                reactions: row.reactions.map((r) => ({ ...r })),
-              },
-            ]
-          : [],
+        history: [
+          ...row.earlier.map((h) => structuredClone(h)),
+          ...(finished ? [historyOf(run, index, row)] : []),
+        ],
         content: finished
           ? {
               number: row.version ?? 1,
@@ -946,7 +1057,10 @@ export function createFakeStudioApi(
                       : (["request-revision"] as const)),
                   ]),
             ]
-          : [],
+          : reopen.reopen?.canReopen
+            ? ["reopen"]
+            : [],
+        ...reopen,
       };
       return view;
     },
@@ -973,6 +1087,8 @@ export function createFakeStudioApi(
       if ("kind" in s) return s;
       if (s.artifact.archivedAt !== null)
         return refusalOf.conflict("artifact-archived");
+      if (s.run.state === "superseded")
+        return refusalOf.conflict("flow-run-superseded");
       const refusal = writable(s.row, version);
       if (refusal) return refusal;
       const declared = fieldsOf(s.run, s.index).find((f) => f.name === field);
@@ -993,6 +1109,8 @@ export function createFakeStudioApi(
       if ("kind" in s) return s;
       if (s.artifact.archivedAt !== null)
         return refusalOf.conflict("artifact-archived");
+      if (s.run.state === "superseded")
+        return refusalOf.conflict("flow-run-superseded");
       const refusal = writable(s.row, version);
       if (refusal) return refusal;
       if (!fieldsOf(s.run, s.index).some((entry) => entry.name === field))
@@ -1024,6 +1142,8 @@ export function createFakeStudioApi(
       if ("kind" in s) return s;
       if (s.artifact.archivedAt !== null)
         return refusalOf.conflict("artifact-archived");
+      if (s.run.state === "superseded")
+        return refusalOf.conflict("flow-run-superseded");
       const refusal = writable(s.row, version);
       if (refusal) return refusal;
       const revision = libraries.get(s.artifact.id)?.selectionRevision ?? 0;
@@ -1135,7 +1255,100 @@ export function createFakeStudioApi(
       if ("kind" in s) return s;
       if (s.artifact.archivedAt !== null)
         return refusalOf.conflict("artifact-archived");
+      if (s.run.state === "superseded")
+        return refusalOf.conflict("flow-run-superseded");
       return refusalOf.conflict("round-not-failed");
+    },
+    reopenStep: async (token, flowRun, stepId, reason) => {
+      if (person(token) === undefined) return refusalOf.unauthenticated();
+      const trimmed = typeof reason === "string" ? reason.trim() : "";
+      if (trimmed.length === 0 || trimmed.length > reasonLimit)
+        return apiRefusal(
+          400,
+          "invalid-request",
+          `the reason has 1 to ${reasonLimit} characters`,
+        );
+      const s = stepOf(token, flowRun, stepId);
+      if ("kind" in s) return s;
+      const { who, artifact, run: old, index } = s;
+      const refused = reopenRefusal(artifact, old, s.row, who);
+      if (refused) return refused;
+      const copy = (row: StepRow, state: StepState): StepRow => ({
+        state,
+        version: row.version,
+        generationFiles: row.generationFiles,
+        inputs: new Map(row.inputs),
+        comments: row.comments.map((c) => ({ ...c })),
+        reactions: row.reactions.map((r) => ({ ...r })),
+        earlier: structuredClone(row.earlier),
+      });
+      const run: Run = {
+        id: nextId(),
+        ordinal: Math.max(...artifact.runs.map((r) => r.ordinal)) + 1,
+        flow: old.flow,
+        state: "running",
+        startedBy: who,
+        startedAt: now(),
+        finishedAt: null,
+        reopened: {
+          flowRun: old.id,
+          step: stepId,
+          reason,
+          by: who,
+          at: now(),
+        },
+        supersededBy: null,
+        steps: old.steps.map((row, i) =>
+          copy(row, i < index ? "finished" : "waiting"),
+        ),
+      };
+      old.state = "superseded";
+      old.supersededBy = run.id;
+      artifact.runs.push(run);
+      record(artifact.id, "step.reopened", {
+        flowRun: old.id,
+        person: who,
+        step: stepId,
+        number: s.row.version ?? 1,
+        newFlowRun: run.id,
+      });
+      old.steps.forEach((row, i) => {
+        const step = old.flow.steps[i];
+        if (i < index || row.state !== "finished" || step === undefined) return;
+        record(artifact.id, "version.approval-lost", {
+          flowRun: old.id,
+          step: step.id,
+          number: row.version ?? 1,
+          reopenedStep: stepId,
+          approvals: lastReactions(row)
+            .filter((r) => r.reaction === "approve" && r.counts)
+            .map((r) => ({ person: r.person, roles: [...r.roles] })),
+        });
+      });
+      record(artifact.id, "flow-run.started", {
+        flowRun: run.id,
+        person: who,
+        flow: {
+          id: run.flow.id,
+          name: run.flow.name,
+          version: run.flow.version,
+        },
+      });
+      const reopened = run.steps[index];
+      if (reopened !== undefined && skilled(run.flow.steps[index]))
+        // The fake runs no round: a step with skills waits on its revision round.
+        reopened.state = "writing";
+      else {
+        openStep(run, index, artifact.id);
+        record(artifact.id, "version.recorded", {
+          flowRun: run.id,
+          person: who,
+          step: stepId,
+          number: reopened?.version ?? 1,
+        });
+      }
+      changed(artifact.id);
+      return { artifact: artifact.id, flowRun: run.id };
     },
     // The fake runs no executions, so every artifact has none to run again.
     resolveExecutionRun: async (token) => {

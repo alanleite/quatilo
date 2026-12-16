@@ -186,7 +186,7 @@ Declare `code: { read: true }` on the step for all services, or `code: { read: t
 A flow step may name the environment variables its agent sessions receive. A step that names none gives its sessions none from the vault. Quatilo refuses a session before it starts when a declared value is unavailable.
 
 **A flow can require others**\
-A flow may list the flows it requires, by id, such as the flow that plans the implementation requiring the flow that specifies the product change. It starts only on an artifact where each of them finished, so it never starts on a new, empty artifact; a flow that requires none starts on a new artifact or an existing one. A flow runs once on an artifact, and each artifact shows which flows ran on it and whether they finished. How Studio checks requirements is in [Studio](/architecture/studio#the-parts).
+A flow may list the flows it requires, by id, such as the flow that plans the implementation requiring the flow that specifies the product change. It starts only on an artifact where each of them finished, so it never starts on a new, empty artifact; a flow that requires none starts on a new artifact or an existing one. A flow runs once on an artifact, apart from the new runs that [reopening a step](#flows) starts, and each artifact shows which flows ran on it and whether they finished. How Studio checks requirements is in [Studio](/architecture/studio#the-parts).
 
 **A flow can tag the artifact**\
 A flow may declare the tags it gives an artifact when it starts there, and each step may apply tags and remove tags when it finishes, such as a fix flow that marks its artifact `hotfix`, or a plan's approval step that replaces `draft` with `approved`. The company's app reads the tags to tell kinds of work apart and give each its own interface, and finds the artifacts that carry a tag. Only these declarations change tags, always the same way: no person and no AI applies or removes one. A tag is lowercase letters, digits, `-` and `:`, starts with a letter or a digit and has at most 32 characters, such as `long-term-plan` or `team:payments`; Studio refuses a flow with any other text as a tag. Nothing registers tags: the text is the tag. An artifact has each tag once, applying one it has or removing one it lacks changes nothing, and every change stays in its history, with the flow and the step that made it.
@@ -209,17 +209,39 @@ steps:
         required: true
 ```
 
+**A flow can let people reopen a step**\
+A flow names the roles that may reopen its finished steps under `reopen`; without it, nobody may. A person holding one of them reopens a finished step of the artifact's newest flow run with a written reason, such as an engineer reopening the plan that led to a bad implementation. Nothing is edited: a new flow run starts from that step, with the steps before it approved as they were, and the earlier run stays in the history as superseded. The reopened step and every step after it lose their approval and run again: each round receives its step's earlier versions, with their comments and reactions, and the new versions before it, and the reopened step's first round also receives the reason. People approve each step again under the same rule, the same number of people and the same roles. The history shows who approved before, who reopened and why, and who approved again.
+
+When the artifact has an execution, reopening also depends on it:
+
+- **A merged pull request**: the artifact is frozen, and no step can be reopened. A further change is a new artifact.
+- **An open pull request**: reopening closes it with a comment linking the reopened step, and deletes its branch, so the next execution starts clean.
+- **An execution running**: reopening is refused until it ends, and nothing is cancelled. Studio says why.
+
+```yaml
+version: 1
+id: change
+name: Change
+reopen:
+  roles: [engineering]
+steps:
+  - id: spec
+    # …
+  - id: plan
+    # …
+```
+
 **Steps run through APIs**\
 The company's app reaches every step through Studio's APIs, so whoever builds the app decides how it looks.
 
 **What people see in Studio's web app**\
-Text that AI writes in read-only fields is shown as formatted Markdown: lists, links, code, bold and italic. The Approve button appears where Studio offers approval, also on a step without skills once the person filled its required inputs. A person sees it only when they hold one of the step's roles and have not approved yet; anyone else sees why they cannot. The artifact's title is shown in its header, and a person may rename it there. The artifact's tags are shown in its header and on its row in the artifacts list.
+Text that AI writes in read-only fields is shown as formatted Markdown: lists, links, code, bold and italic. The Approve button appears where Studio offers approval, also on a step without skills once the person filled its required inputs. A person sees it only when they hold one of the step's roles and have not approved yet; anyone else sees why they cannot. The artifact's title is shown in its header, and a person may rename it there. The artifact's tags are shown in its header and on its row in the artifacts list. A finished step of the newest flow run offers **Reopen** with a field for the reason to those who may reopen it, and says why to everyone else; the artifact shows a superseded run as such, with who reopened which step and why.
 
 **Comments never create a version**\
 Anyone comments on any field, and everyone sees each comment and who wrote it; nobody edits or deletes one. A visual component can also let a person point to a place in what it shows, such as a part of a mockup. Comments are for people to discuss: AI never answers them, and reads them only when it writes a new version.
 
 **How a step finishes**\
-A step's rule is a minimum number of people and the roles it requires; a person with several roles counts in each, and a rule with no roles counts anyone. Omitting `rule` means one person and no required roles. All people receive the same fields, not different fields by role. On a step with a skill, a version with any input offers sending answers for review, not approval; once the rule is met, a skill writes the next version in the same step. AI incorporates the submitted answers as read-only fields or asks for more; Studio sets no limit on revision rounds. A version with no inputs offers approval or a request for changes. A step without skills offers approval even with inputs and no revision; the next step receives each counted person's submitted answers separately. Approval by everyone counted once the rule is met finishes the step. Comments remain possible and never create a version by themselves. Every step finishes with a person's approval, and a finished step never changes.
+A step's rule is a minimum number of people and the roles it requires; a person with several roles counts in each, and a rule with no roles counts anyone. Omitting `rule` means one person and no required roles. All people receive the same fields, not different fields by role. On a step with a skill, a version with any input offers sending answers for review, not approval; once the rule is met, a skill writes the next version in the same step. AI incorporates the submitted answers as read-only fields or asks for more; Studio sets no limit on revision rounds. A version with no inputs offers approval or a request for changes. A step without skills offers approval even with inputs and no revision; the next step receives each counted person's submitted answers separately. Approval by everyone counted once the rule is met finishes the step. Comments remain possible and never create a version by themselves. Every step finishes with a person's approval, and a finished step never changes: reopening it starts a new flow run.
 
 **Nothing discussed is lost**\
 The skill receives every version of the step, with its comments, reactions and everyone's inputs, so AI does not repeat a mistake that was already discussed.
@@ -367,6 +389,18 @@ steps:
     merge: {}
     onFail: { backTo: implement }
 ```
+
+**Pull requests read like a person wrote them**\
+A pull request is titled with the artifact's title, which is also the commit message when the service merges by squash. An execution may map the artifact's tags to a title prefix under `pullRequest.titlePrefixes`, such as `hotfix` to `fix:`; when several of the artifact's tags have one, the first tag in alphabetical order wins. Its description has a summary of the change, written by the session when it finishes, links to the artifact and to the approved versions it implements, such as the spec and the plan, the checks the session ran, and, in its footer, the execution run and the step's attempt. Each later session that writes a summary, such as the validation, writes the description again. The links point to the Studio web app at the address `QUATILO_STUDIO_WEB_URL` gives in the workspace's `.env`; without it, the description names the artifact and the versions without links.
+
+```yaml
+pullRequest:
+  titlePrefixes:
+    feature: "feat:"
+    hotfix: "fix:"
+```
+
+A session writes its summary and checks to `pull-request.json` in its output folder, as [Runner](/architecture/runner#code-sessions) describes; the company's skills say what to put there.
 
 **When to check, what to check**\
 The execution says when to check and what to do with the result; each service says what is always checked for it, such as errors and P99 latency; the spec says what is checked only for this change, such as a product metric and an experiment people approve with it.

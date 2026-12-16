@@ -217,6 +217,33 @@
                 "update",
                 "from-scratch"
               ]
+            },
+            "pullRequest": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[^\\r\\n]+$"
+                },
+                "links": {
+                  "type": "string",
+                  "maxLength": 20000
+                },
+                "footer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000,
+                  "pattern": "^[^\\r\\n]+$"
+                }
+              },
+              "required": [
+                "title",
+                "links",
+                "footer"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [

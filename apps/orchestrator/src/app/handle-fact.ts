@@ -3,7 +3,9 @@
 // `run.attempt-ended` for one of its work items ends a session step; a
 // person's `execution-run.restart-requested` starts a new execution run
 // (docs/architecture/orchestrator.md, "Listeners", "How a step ends",
-// "Running again"). Every other fact changes nothing.
+// "Running again"); a person's `step.reopened` closes the artifact's open
+// pull requests and deletes its branch (specs/110-reopen-step). Every other
+// fact changes nothing.
 import { restartRun, sessionEnded, startRun } from "../domain/decisions.ts";
 import { isFactReadRefused, type FactReadRefused } from "../domain/facts.ts";
 import { listenersFor } from "../domain/listeners.ts";
@@ -18,7 +20,10 @@ import {
   restartRefusal,
   restartRequested,
 } from "../domain/restart.ts";
-import type { ExecutionRun } from "../domain/run.ts";
+import { latestExecutionRun, reopenComment } from "../domain/pull-request.ts";
+import { isUnreachable } from "../domain/merge.ts";
+import { branchOf, type ExecutionRun } from "../domain/run.ts";
+import { isProblems } from "../domain/workspace.ts";
 import { orchestratorActor } from "../domain/facts.ts";
 import { resolveRun } from "../domain/resolution.ts";
 import {
@@ -28,6 +33,8 @@ import {
   perform,
   readExecutions,
   readListeners,
+  readServices,
+  readStudioWebUrl,
 } from "./context.ts";
 
 export type FactRead = Readonly<{
@@ -135,6 +142,135 @@ async function startAgain<Tx>(
   const decided = await dispatchIfNeeded(ports, tx, started, request.fact);
   if (isFactReadRefused(decided)) return decided;
   await perform(ports, tx, null, decided);
+}
+
+/**
+ * A person reopened a step: the artifact's work on the code host no longer
+ * matches approved work. For each service, the open pull request from the
+ * artifact's branch to its base gets a comment with a link to the reopened
+ * step and is closed, and the branch is deleted, with one
+ * `pull-request.closed` per closed pull request. The code host is called in
+ * the fact's transaction; a failure is a line for the operator and never
+ * stops the reader, since a run started by the end of the reopened flow run
+ * prepares its branch from scratch and every dispatch checks the approvals.
+ * The cleanup happens on an archived artifact too: its pull requests no
+ * longer match approved work either.
+ */
+async function closeAfterReopening<Tx>(
+  ports: OrchestratorPorts<Tx>,
+  fact: FactRead,
+  tx: Tx,
+): Promise<undefined | FactReadRefused> {
+  const { step, newFlowRun } = fact.payload;
+  if (
+    fact.artifact === undefined ||
+    fact.flowRun === undefined ||
+    typeof step !== "string" ||
+    typeof newFlowRun !== "string"
+  ) {
+    ports.report(`the reopening ${fact.id} names no step; nothing closed`);
+    return;
+  }
+  const artifact = fact.artifact;
+  const facts = await ports.facts.ofArtifact(tx, artifact);
+  if (isFactReadRefused(facts)) return facts;
+  const latest = latestExecutionRun(facts);
+  if (latest === null) return;
+  const branch = branchOf(artifact);
+  if (latest.branch !== branch) {
+    ports.report(
+      `the execution run ${latest.executionRun} names the branch ${latest.branch}, not ${branch}; the reopening ${fact.id} closed nothing`,
+    );
+    return;
+  }
+  const services = await readServices(ports);
+  if (isProblems(services)) {
+    for (const p of services.problems)
+      ports.report(
+        `services: ${p}; the reopening ${fact.id} closed nothing on ${artifact}`,
+      );
+    return;
+  }
+  const flow = facts.find(
+    (f) => f.type === "flow-run.started" && f.flowRun === fact.flowRun,
+  )?.payload.flow as { id?: unknown } | undefined;
+  const comment = reopenComment({
+    person: fact.actor?.id ?? "someone",
+    step,
+    flow: typeof flow?.id === "string" ? flow.id : "(unknown)",
+    newFlowRun,
+    studioWebUrl: await readStudioWebUrl(ports),
+  });
+  const recorded = new Set(
+    facts
+      .filter((f) => f.type === "pull-request.closed" && f.causedBy === fact.id)
+      .map((f) => String(f.payload.repository)),
+  );
+  for (const service of services) {
+    if (recorded.has(service.repository)) continue;
+    const where = `${service.id} (${service.repository})`;
+    const after = `after the reopening ${fact.id}`;
+    const open = await ports.codeHost.findOpen(
+      service.repository,
+      branch,
+      service.branch,
+    );
+    // Deleting the branch of a pull request nobody saw would close it
+    // without the comment or the fact, so nothing more happens here.
+    if (isUnreachable(open)) {
+      ports.report(
+        `the open pull request of ${branch} in ${where} could not be found ${after}: ${open.unreachable}`,
+      );
+      continue;
+    }
+    if (open !== null) {
+      const closed = await ports.codeHost.closePullRequest(
+        service.repository,
+        open.number,
+        comment,
+      );
+      if (!("closed" in closed)) {
+        ports.report(
+          `the pull request ${open.url} of ${where} was not closed ${after}: ${"refused" in closed ? closed.refused : closed.unreachable}`,
+        );
+        continue;
+      }
+      if (closed.commentProblem !== null)
+        ports.report(
+          `the pull request ${open.url} of ${where} was closed without its comment ${after}: ${closed.commentProblem}`,
+        );
+    }
+    const deleted = await ports.codeHost.deleteBranch(
+      service.repository,
+      branch,
+    );
+    if (deleted !== "deleted")
+      ports.report(
+        `the branch ${branch} of ${where} was not deleted ${after}: ${"refused" in deleted ? deleted.refused : deleted.unreachable}`,
+      );
+    if (open === null) continue;
+    await ports.facts.write(tx, [
+      {
+        id: ports.ids.next(),
+        type: "pull-request.closed",
+        version: 1,
+        time: ports.clock.now(),
+        producer: "orchestrator",
+        actor: orchestratorActor,
+        artifact,
+        flowRun: latest.flowRun,
+        causedBy: fact.id,
+        payload: {
+          executionRun: latest.executionRun,
+          service: service.id,
+          repository: service.repository,
+          number: open.number,
+          url: open.url,
+          branchDeleted: deleted === "deleted",
+        },
+      },
+    ]);
+  }
 }
 
 /** What the attempt's end shows of the step's outcome. */
@@ -298,4 +434,6 @@ export async function handleFact<Tx>(
     return startFromListeners(ports, fact, tx);
   if (fact.type === "run.attempt-ended") return endSessionStep(ports, fact, tx);
   if (fact.type === restartRequested) return startAgain(ports, fact, tx);
+  if (fact.type === "step.reopened")
+    return closeAfterReopening(ports, fact, tx);
 }

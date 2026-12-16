@@ -8,6 +8,7 @@ import {
   safeEventUrl,
   timelineSections,
 } from "../../src/domain/artifact-events.ts";
+import { reopenEvents } from "../../src/testing/fixtures.ts";
 
 test("events advance in order, ignore repeats and show failures", () => {
   const event = {
@@ -557,4 +558,32 @@ test("a tag change names what the flow added and removed (specs/109-artifact-tag
       removed: ["draft"],
     }),
   ).toBe("spec: tags +approved −draft");
+});
+
+test("a reopening reads as who reopened which version, the approvals lost, and the pull request closed (specs/110-reopen-step)", () => {
+  const lines = reopenEvents.map(describeArtifactEvent);
+  expect(lines).toEqual([
+    "bea: reopened version 2 of shape",
+    "shape: version 2 lost its approval (approved by ana, bea)",
+    "bea: Flow Idea started",
+    "api: PR #12 closed after a reopening · branch deleted",
+    "ana: shape: version 3 approved",
+  ]);
+  const [, lost, , pull] = reopenEvents;
+  if (lost === undefined || pull === undefined) throw new Error("fixture");
+  expect(describeArtifactEvent({ ...lost, approvals: [] })).toBe(
+    "shape: version 2 lost its approval",
+  );
+  expect(describeArtifactEvent({ ...lost, approvals: "broken" })).toBe(
+    "shape: version 2 lost its approval",
+  );
+  expect(describeArtifactEvent({ ...pull, branchDeleted: false })).toBe(
+    "api: PR #12 closed after a reopening",
+  );
+  expect(
+    timelineSections(reopenEvents).map((section) => section.events.length),
+  ).toEqual([2, 1, 1, 1]);
+  expect(executionProgress(reopenEvents).map((run) => run.prs.length)).toEqual([
+    1,
+  ]);
 });

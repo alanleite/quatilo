@@ -308,6 +308,19 @@ export function eventTime(time: string, now: number): string {
   return `${new Date(date).toISOString().slice(0, 16).replace("T", " ")} UTC · ${relative}`;
 }
 
+/** The people of a `version.approval-lost`'s approvals, in its order; nothing it cannot read. */
+const approvalPeople = (value: Json | undefined): readonly string[] =>
+  Array.isArray(value)
+    ? value.flatMap((approval) =>
+        approval !== null &&
+        typeof approval === "object" &&
+        !Array.isArray(approval) &&
+        text((approval as Readonly<Record<string, Json>>).person)
+          ? [text((approval as Readonly<Record<string, Json>>).person)]
+          : [],
+      )
+    : [];
+
 export function describeArtifactEvent(event: ArtifactEvent): string {
   const step = text(event.step);
   const person = text(event.person);
@@ -388,6 +401,14 @@ export function describeArtifactEvent(event: ArtifactEvent): string {
         : "Review wait ended";
     case "pull-request.merged":
       return `${text(event.service)}: PR #${text(event.number)} merged`;
+    case "pull-request.closed":
+      return `${text(event.service)}: PR #${text(event.number)} closed after a reopening${event.branchDeleted === true ? " · branch deleted" : ""}`;
+    case "step.reopened":
+      return `${prefix}reopened version ${text(event.number)} of ${step}`;
+    case "version.approval-lost": {
+      const approvers = approvalPeople(event.approvals);
+      return `${step}: version ${text(event.number)} lost its approval${approvers.length > 0 ? ` (approved by ${approvers.join(", ")})` : ""}`;
+    }
     default:
       return event.type;
   }

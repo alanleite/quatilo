@@ -19,6 +19,7 @@ import type {
 } from "./domain/merge.ts";
 import type { ExecutionRun, MergePolicy } from "./domain/run.ts";
 import type { ManagedLaunch } from "./domain/managed-launch.ts";
+import type { CloseAnswer, DeleteAnswer } from "./domain/pull-request.ts";
 import type { WorkspaceFile } from "./domain/workspace.ts";
 
 export type ExperimentSimulator = Readonly<{
@@ -133,6 +134,14 @@ export type CodeHost = Readonly<{
     head: string,
     policy?: MergePolicy,
   ) => Promise<MergeAnswer>;
+  /** Comments on the pull request, then closes it, even when the comment failed. */
+  closePullRequest: (
+    repository: string,
+    number: number,
+    comment: string,
+  ) => Promise<CloseAnswer>;
+  /** Deletes the branch; a branch already gone is deleted. */
+  deleteBranch: (repository: string, branch: string) => Promise<DeleteAnswer>;
 }>;
 
 export type Clock = Readonly<{ now: () => string }>;

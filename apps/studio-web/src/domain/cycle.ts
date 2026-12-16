@@ -438,6 +438,8 @@ export type JourneyState =
       index: number;
       total: number;
     }>
+  /** A run a reopening replaced (specs/110-reopen-step); `by` is the newer run. */
+  | Readonly<{ kind: "superseded"; by: string | null }>
   | Readonly<{ kind: "can-start" }>
   | Readonly<{ kind: "blocked"; missing: readonly string[] }>
   | Readonly<{ kind: "waiting"; text: string }>
@@ -467,19 +469,21 @@ function runEntry(run: FlowRun): JourneyEntry {
     flowRun: run.id,
     step: step?.id ?? null,
     state:
-      run.state === "finished" || step === null
-        ? { kind: "finished", finishedAt: run.finishedAt }
-        : {
-            kind: "running",
-            step: {
-              id: step.id,
-              name: step.name,
-              state: step.state,
-              version: step.version,
+      run.state === "superseded"
+        ? { kind: "superseded", by: run.supersededBy ?? null }
+        : run.state === "finished" || step === null
+          ? { kind: "finished", finishedAt: run.finishedAt }
+          : {
+              kind: "running",
+              step: {
+                id: step.id,
+                name: step.name,
+                state: step.state,
+                version: step.version,
+              },
+              index,
+              total: run.steps.length,
             },
-            index,
-            total: run.steps.length,
-          },
   };
 }
 
@@ -561,6 +565,8 @@ export function journeyText(state: JourneyState): string {
   switch (state.kind) {
     case "finished":
       return "Finished";
+    case "superseded":
+      return "Superseded by a reopening";
     case "running":
       return `${state.step.name} · step ${state.index} of ${state.total}`;
     case "can-start":

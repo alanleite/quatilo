@@ -24,6 +24,10 @@ const codes = [
   "workspace-invalid",
   "artifact-archived",
   "artifact-not-archived",
+  "flow-run-superseded",
+  "flow-run-not-newest",
+  "step-not-finished",
+  "artifact-frozen",
 ];
 
 test("every refusal code of the API contract has its own sentence", () => {

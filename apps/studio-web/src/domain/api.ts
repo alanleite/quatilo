@@ -97,19 +97,46 @@ export type Library = Readonly<{
   }>[];
 }>;
 
+/**
+ * Whether the caller may reopen a finished step of the artifact's newest
+ * flow run now, and why not (specs/110-reopen-step).
+ */
+export type ReopenOption =
+  | Readonly<{ canReopen: true }>
+  | Readonly<{
+      canReopen: false;
+      reason: Readonly<{ code: string; message: string }>;
+    }>;
+
+/** Where a flow run a reopening started came from: the superseded run, its step, why, who and when. */
+export type Reopened = Readonly<{
+  flowRun: string;
+  step: string;
+  reason: string;
+  by: string;
+  at: string;
+}>;
+
 export type FlowRun = Readonly<{
   id: string;
   ordinal: number;
   flow: Readonly<{ id: string; name: string; version: number }>;
-  state: "running" | "finished";
+  /** `superseded` once a reopening started a newer run from it (specs/110-reopen-step). */
+  state: "running" | "finished" | "superseded";
   startedBy: string;
   startedAt: string;
   finishedAt: string | null;
+  /** Set on a run a reopening started; absent reads as null. */
+  reopened?: Reopened | null;
+  /** The run that replaced this one, once it is superseded; absent reads as null. */
+  supersededBy?: string | null;
   steps: readonly Readonly<{
     id: string;
     name: string;
     state: StepState;
     version: number | null;
+    /** Only on a finished step of the artifact's newest flow run. */
+    reopen?: ReopenOption;
   }>[];
 }>;
 
@@ -284,7 +311,8 @@ export type Action =
   | "comment"
   | "approve"
   | "request-revision"
-  | "retry";
+  | "retry"
+  | "reopen";
 
 /**
  * The model and thinking a round's session ran on, and why it moved to the
@@ -367,6 +395,8 @@ export type Step = Readonly<{
     }>[];
   }> | null;
   actions: readonly Action[];
+  /** Only on a finished step of the artifact's newest flow run (specs/110-reopen-step). */
+  reopen?: ReopenOption;
 }>;
 
 /** A refusal the API answered, or `unreachable` (status 0) when Studio did not answer. */
@@ -460,7 +490,8 @@ export type ArtifactSummary = Readonly<{
   flowRun: Readonly<{
     id: string;
     flow: Readonly<{ id: string; name: string; version: number }>;
-    state: "running" | "finished";
+    /** The newest run, so never `superseded` in Studio's answer; the type allows what a flow run reads. */
+    state: FlowRun["state"];
     step: Readonly<{
       id: string;
       name: string;

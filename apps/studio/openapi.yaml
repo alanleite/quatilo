@@ -906,6 +906,61 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/Unprocessable" }
         default: { $ref: "#/components/responses/Defect" }
+  /flow-runs/{flowRun}/steps/{step}/reopen:
+    parameters:
+      - $ref: "#/components/parameters/flowRun"
+      - $ref: "#/components/parameters/step"
+    post:
+      tags: [Steps]
+      operationId: reopenStep
+      summary: Reopen a finished step
+      description: >-
+        Reopens a finished step of the artifact's newest flow run, with a
+        reason, when the caller holds one of the roles the flow names under
+        `reopen` in the workspace now. History is never edited: a new flow
+        run starts from the step, with the steps before it finished on their
+        approved versions, and the reopened run is superseded. The reopened
+        step and every later step lose their approval and run again; each
+        needs its rule again. Refused with `not-found`, then
+        `artifact-archived`, `flow-run-not-newest`, `step-not-finished`,
+        `artifact-frozen` (a pull request of the artifact merged),
+        `execution-run-going` (an execution holds the artifact) and
+        `role-required`; `workspace-invalid` when the teams cannot be read.
+        The artifact's finished steps and the step read say beforehand
+        whether it would be accepted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  description: Why the step is reopened, nonblank, at most 10,000 characters after trimming; the input of the step's next round.
+      responses:
+        "201":
+          description: Reopened, with the new flow run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [artifact, flowRun]
+                properties:
+                  artifact: { type: string, format: uuid }
+                  flowRun:
+                    type: string
+                    format: uuid
+                    description: The flow run the reopening started.
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        default: { $ref: "#/components/responses/Defect" }
 components:
   securitySchemes:
     bearerAuth:
@@ -1202,20 +1257,57 @@ components:
         version:
           type: [integer, "null"]
           description: The current version's number.
+        reopen:
+          description: >-
+            Reading one artifact only, on each finished step of its newest
+            flow run: whether the caller may reopen the step now, and why
+            not.
+          $ref: "#/components/schemas/ReopenOption"
+    ReopenOption:
+      oneOf:
+        - type: object
+          required: [canReopen]
+          properties:
+            canReopen: { type: boolean, const: true }
+        - type: object
+          required: [canReopen, reason]
+          properties:
+            canReopen: { type: boolean, const: false }
+            reason: { $ref: "#/components/schemas/Reason" }
     FlowRun:
       type: object
-      required: [id, ordinal, flow, state, startedBy, startedAt, finishedAt, steps]
+      required: [id, ordinal, flow, state, startedBy, startedAt, finishedAt, reopened, supersededBy, steps]
       properties:
         id: { type: string, format: uuid }
         ordinal: { type: integer, minimum: 1 }
         flow: { $ref: "#/components/schemas/FlowRef" }
-        state: { type: string, enum: [running, finished] }
-        startedBy: { $ref: "#/components/schemas/Username" }
+        state:
+          type: string
+          enum: [running, finished, superseded]
+          description: A reopening of one of its steps supersedes a run; it never changes again.
+        startedBy:
+          $ref: "#/components/schemas/Username"
+          description: Who started it, or who reopened the step it started from.
         startedAt: { $ref: "#/components/schemas/Time" }
         finishedAt:
           oneOf:
             - $ref: "#/components/schemas/Time"
             - type: "null"
+        reopened:
+          description: Null for a run a person started; for a run a reopening started, the run it superseded, the reopened step, the reason, who reopened and when.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [flowRun, step, reason, by, at]
+              properties:
+                flowRun: { type: string, format: uuid }
+                step: { type: string }
+                reason: { type: string }
+                by: { $ref: "#/components/schemas/Username" }
+                at: { $ref: "#/components/schemas/Time" }
+        supersededBy:
+          type: [string, "null"]
+          description: The flow run a reopening started from this one, or null.
         steps:
           type: array
           items: { $ref: "#/components/schemas/StepSummary" }
@@ -1704,10 +1796,17 @@ components:
           items: { $ref: "#/components/schemas/Reaction" }
     Step:
       type: object
-      required: [artifact, flowRun, selectionRevision, consideredFiles, step, current, round, rule, history, content, actions]
+      required: [artifact, flowRun, flowRunState, selectionRevision, consideredFiles, step, current, round, rule, history, content, actions]
       properties:
         artifact: { type: string, format: uuid }
         flowRun: { type: string, format: uuid }
+        flowRunState:
+          type: string
+          enum: [running, finished, superseded]
+          description: A superseded run's steps accept no write.
+        reopen:
+          description: Only on a finished step of the artifact's newest flow run.
+          $ref: "#/components/schemas/ReopenOption"
         selectionRevision:
           type: integer
           minimum: 0
@@ -1808,7 +1907,7 @@ components:
         actions:
           type: array
           description: What the caller may do now.
-          items: { type: string, enum: [save-input, comment, approve, request-revision, retry] }
+          items: { type: string, enum: [save-input, comment, approve, request-revision, retry, reopen] }
     Version:
       type: object
       required: [number, fields, files, generationFiles]
@@ -1906,6 +2005,10 @@ components:
                 - artifact-archived
                 - artifact-busy
                 - artifact-not-archived
+                - flow-run-superseded
+                - flow-run-not-newest
+                - step-not-finished
+                - artifact-frozen
             message: { type: string }
             problems:
               type: array

@@ -12,6 +12,7 @@ import type {
   Unreachable,
   UpdateAnswer,
 } from "../domain/merge.ts";
+import type { CloseAnswer, DeleteAnswer } from "../domain/pull-request.ts";
 import type { MergePolicy } from "../domain/run.ts";
 import { tokenVariable } from "../domain/workspace.ts";
 import type { CodeHost } from "../ports.ts";
@@ -87,7 +88,7 @@ export function createGitHubCodeHost(
   settings: (() => Promise<GitHubSettings>) & { invalidate?: () => void },
 ): CodeHost {
   async function call(
-    method: "GET" | "PUT" | "POST",
+    method: "GET" | "PUT" | "POST" | "PATCH" | "DELETE",
     path: string,
     body?: unknown,
   ): Promise<Answer> {
@@ -151,12 +152,16 @@ export function createGitHubCodeHost(
     unreachable: `the repository ${repository} names no owner and repository`,
   });
 
-  async function policyProblem(
+  /**
+   * Why the policy forbids the merge, or the pull request's title, read in
+   * the same check, which a squash merge's commit title repeats.
+   */
+  async function policyCheck(
     path: string,
     number: number,
     head: string,
     { base, method }: MergePolicy,
-  ): Promise<string | null> {
+  ): Promise<string | Readonly<{ title: string | null }>> {
     const repository = await call("GET", path);
     if (repository.kind !== "answered" || repository.status !== 200)
       return `GitHub repository merge settings could not be read: ${describe(repository)}`;
@@ -201,6 +206,7 @@ export function createGitHubCodeHost(
       return `The target pull request could not be confirmed: ${describe(pull)}`;
     const target = pull.body as {
       number?: unknown;
+      title?: unknown;
       base?: { ref?: unknown };
       head?: { sha?: unknown };
     } | null;
@@ -210,7 +216,12 @@ export function createGitHubCodeHost(
       target.head?.sha !== head
     )
       return "The pull request's target branch or head changed before merge";
-    return null;
+    return {
+      title:
+        typeof target.title === "string" && target.title.trim() !== ""
+          ? target.title.trim()
+          : null,
+    };
   }
 
   async function read(
@@ -440,13 +451,17 @@ export function createGitHubCodeHost(
       if (problem) return { refused: problem };
       if (token === null || token === "")
         return { refused: `the workspace's .env has no ${tokenVariable}` };
-      if (policy !== undefined) {
-        const problem = await policyProblem(path, number, head, policy);
-        if (problem !== null) return { refused: problem };
-      }
+      const checked =
+        policy === undefined
+          ? { title: null }
+          : await policyCheck(path, number, head, policy);
+      if (typeof checked === "string") return { refused: checked };
       const answer = await call("PUT", `${path}/pulls/${number}/merge`, {
         sha: head,
         ...(policy === undefined ? {} : { merge_method: policy.method }),
+        ...(policy?.method === "squash" && checked.title !== null
+          ? { commit_title: `${checked.title} (#${number})` }
+          : {}),
       });
       if (answer.kind !== "answered") return { unknown: describe(answer) };
       if (answer.status === 200) {
@@ -461,6 +476,53 @@ export function createGitHubCodeHost(
         (answer.status === 403 && /rate limit/i.test(messageOf(answer.body)));
       return answer.status >= 500 || rateLimited
         ? { unknown: describe(answer) }
+        : { refused: describe(answer) };
+    },
+
+    async closePullRequest(repository, number, comment): Promise<CloseAnswer> {
+      const path = repo(repository);
+      if (path === null) return offHost(repository);
+      const commented = await call(
+        "POST",
+        `${path}/issues/${number}/comments`,
+        { body: comment },
+      );
+      const commentProblem =
+        commented.kind === "answered" && commented.status === 201
+          ? null
+          : `the comment was not written: ${describe(commented)}`;
+      const answer = await call("PATCH", `${path}/pulls/${number}`, {
+        state: "closed",
+      });
+      if (answer.kind !== "answered") return { unreachable: describe(answer) };
+      if (answer.status === 200) {
+        const body = answer.body as {
+          state?: unknown;
+          merged?: unknown;
+        } | null;
+        if (body?.merged === true)
+          return { refused: "the pull request is merged" };
+        return body?.state === "closed"
+          ? { closed: true, commentProblem }
+          : { unreachable: "GitHub answered 200 with an unexpected body" };
+      }
+      return answer.status >= 500 || answer.status === 429
+        ? { unreachable: describe(answer) }
+        : { refused: describe(answer) };
+    },
+
+    async deleteBranch(repository, branch): Promise<DeleteAnswer> {
+      const path = repo(repository);
+      if (path === null) return offHost(repository);
+      const ref = branch.split("/").map(encodeURIComponent).join("/");
+      const answer = await call("DELETE", `${path}/git/refs/heads/${ref}`);
+      if (answer.kind !== "answered") return { unreachable: describe(answer) };
+      if (answer.status === 204) return "deleted";
+      // GitHub answers 422 "Reference does not exist" for a branch already
+      // gone, and 404 when it cannot find it.
+      if (answer.status === 422 || answer.status === 404) return "deleted";
+      return answer.status >= 500 || answer.status === 429
+        ? { unreachable: describe(answer) }
         : { refused: describe(answer) };
     },
   };

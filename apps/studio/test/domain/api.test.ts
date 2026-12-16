@@ -71,6 +71,20 @@ describe("routes", () => {
     expect(r("POST", `/flow-runs/${run}/steps/shape/retry`)).toMatchObject({
       op: "retry",
     });
+    expect(
+      r("POST", `/flow-runs/${run}/steps/shape/reopen`, {
+        reason: "  The plan missed the API  ",
+      }),
+    ).toEqual({
+      op: "reopen",
+      flowRun: run,
+      step: "shape",
+      reason: "The plan missed the API",
+    });
+    for (const body of [{}, { reason: "  " }, { reason: "x".repeat(10_001) }])
+      expect(
+        r("POST", `/flow-runs/${run}/steps/shape/reopen`, body),
+      ).toMatchObject({ kind: "refusal", code: "invalid-request" });
   });
 
   test("unknown paths are not found and bad bodies are invalid", () => {
@@ -163,6 +177,7 @@ describe("routes", () => {
     const bodies: Readonly<Record<string, unknown>> = {
       "POST /sessions": { username: "ana", password: "x" },
       "POST /flow-runs": { flow: "idea" },
+      "POST /flow-runs/{flowRun}/steps/{step}/reopen": { reason: "Wrong" },
       "PUT /artifacts/{artifact}/title": { title: "T" },
       "POST /artifacts/{artifact}/files": {
         name: "a.txt",

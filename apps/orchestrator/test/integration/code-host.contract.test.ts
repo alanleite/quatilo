@@ -581,4 +581,82 @@ describe("GitHub adapter specifics (research R7, R8)", () => {
       unknown: "GitHub could not be reached",
     });
   });
+
+  test("closing after a failed comment still closes; deleting a branch already gone succeeds (spec 110)", async () => {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    let commentStatus = 403;
+    let deleteStatus = 404;
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        const body =
+          request.method === "DELETE"
+            ? null
+            : await request.json().catch(() => null);
+        calls.push({ method: request.method, path, body });
+        if (path.endsWith("/comments"))
+          return Response.json({ message: "no" }, { status: commentStatus });
+        if (request.method === "PATCH")
+          return Response.json({ number: 7, state: "closed", merged: false });
+        return deleteStatus === 204
+          ? new Response(null, { status: 204 })
+          : Response.json({ message: "gone" }, { status: deleteStatus });
+      },
+    });
+    try {
+      const host = createGitHubCodeHost(async () => ({
+        apiUrl: `http://127.0.0.1:${server.port}`,
+        token,
+      }));
+      expect(await host.closePullRequest(apiRepository, 7, "Closed.")).toEqual({
+        closed: true,
+        commentProblem: "the comment was not written: GitHub answered 403",
+      });
+      expect(calls.slice(0, 2)).toEqual([
+        {
+          method: "POST",
+          path: "/repos/example/api/issues/7/comments",
+          body: { body: "Closed." },
+        },
+        {
+          method: "PATCH",
+          path: "/repos/example/api/pulls/7",
+          body: { state: "closed" },
+        },
+      ]);
+      commentStatus = 201;
+      expect(await host.closePullRequest(apiRepository, 7, "Closed.")).toEqual({
+        closed: true,
+        commentProblem: null,
+      });
+      expect(await host.deleteBranch(apiRepository, "quatilo/art-1")).toBe(
+        "deleted",
+      );
+      expect(calls.at(-1)).toMatchObject({
+        method: "DELETE",
+        path: "/repos/example/api/git/refs/heads/quatilo/art-1",
+      });
+      deleteStatus = 422;
+      expect(await host.deleteBranch(apiRepository, "quatilo/art-1")).toBe(
+        "deleted",
+      );
+      deleteStatus = 204;
+      expect(await host.deleteBranch(apiRepository, "quatilo/art-1")).toBe(
+        "deleted",
+      );
+      deleteStatus = 403;
+      expect(await host.deleteBranch(apiRepository, "quatilo/art-1")).toEqual({
+        refused: "GitHub answered 403",
+      });
+      deleteStatus = 502;
+      expect(await host.deleteBranch(apiRepository, "quatilo/art-1")).toEqual({
+        unreachable: "GitHub answered 502",
+      });
+      expect(JSON.stringify(calls)).not.toContain(token);
+    } finally {
+      server.stop(true);
+    }
+  });
 });

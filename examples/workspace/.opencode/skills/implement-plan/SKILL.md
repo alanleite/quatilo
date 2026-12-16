@@ -10,7 +10,9 @@ description: Implement the approved plan of a change in the prepared repositorie
 
 **Work.** Change only files inside the repositories' folders, as the plan's approach says, and nothing it does not ask for. Write or update the tests that show each step of the approach works, and run them when the repository can run them. Resolve every conflict marked in a file by editing the file. Never run Git: the Runner commits and pushes what you leave.
 
-**Outcome.** When you end, write `/run/output/files/outcome.json`, valid JSON, and nothing else under `/run/output/files/`:
+**Pull request.** Before you end, write `/run/output/files/pull-request.json`, valid JSON: `{"summary": "…", "checks": ["…"]}`. The summary, in Markdown of at most 20,000 characters, tells the person who reviews the pull request what changed in each repository and why. Each check is one line naming a test or check you ran and its result, such as `bun test: 120 pass`, at most 50. The Runner puts both in the pull request's description.
+
+**Outcome.** When you end, write `/run/output/files/outcome.json`, valid JSON, and nothing else under `/run/output/files/` besides `pull-request.json`:
 
 - `{"outcome": "done"}` when the approach is implemented;
 - `{"outcome": "failed", "reason": "…"}` when it is not, saying what is missing and why;

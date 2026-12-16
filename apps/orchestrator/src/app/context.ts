@@ -16,6 +16,11 @@ import {
 } from "../domain/approval.ts";
 import { isFactReadRefused, type FactReadRefused } from "../domain/facts.ts";
 import {
+  pullRequestContextOf,
+  startedByReopening,
+  studioWebUrlOf,
+} from "../domain/pull-request.ts";
+import {
   andThen,
   type Context,
   checksSetup,
@@ -38,6 +43,7 @@ import {
   loadServices,
   type Options,
   type Problems,
+  parseEnv,
   parseOptions,
   type Service,
 } from "../domain/workspace.ts";
@@ -105,6 +111,29 @@ export async function readOptions<Tx>(
   return parseOptions(await ports.workspace.options());
 }
 
+/**
+ * The Studio web app's address from the workspace's `.env`, read each time
+ * it is used; null when it is absent, and a line for the operator when the
+ * file cannot be read or the address is invalid, which counts as absent.
+ */
+export async function readStudioWebUrl<Tx>(
+  ports: OrchestratorPorts<Tx>,
+): Promise<string | null> {
+  const env = await ports.workspace.env().catch((error: unknown) => ({
+    unreadable: String(error),
+  }));
+  if (env === null) return null;
+  if (typeof env !== "string") {
+    ports.report(
+      `the workspace's .env cannot be read (${env.unreadable}); pull requests name the approved work without links`,
+    );
+    return null;
+  }
+  const read = studioWebUrlOf(parseEnv(env));
+  if (read.problem !== null) ports.report(read.problem);
+  return read.url;
+}
+
 /** What keeps the execution from running on this workspace: its services, its options and the code host. */
 export async function setupProblems<Tx>(
   ports: OrchestratorPorts<Tx>,
@@ -145,24 +174,28 @@ export async function dispatchChecks<Tx>(
   const step = currentStep(run);
   if (step?.kind !== "session")
     return { approval, rollout, setup, models: null };
-  const [models, opencode] = await Promise.all([
+  const [models, opencode, studioWebUrl] = await Promise.all([
     ports.workspace.models(),
     ports.workspace.opencode(),
+    readStudioWebUrl(ports),
   ]);
+  const session = {
+    approval,
+    rollout,
+    setup,
+    pullRequest: pullRequestContextOf(facts, studioWebUrl),
+    reopened: startedByReopening(facts, run.flowRun),
+  };
   if ("unreadable" in models.content)
     return {
-      approval,
-      rollout,
-      setup,
+      ...session,
       models: {
         problems: [`models.yaml cannot be read: ${models.content.unreadable}`],
       },
     };
   if ("unreadable" in opencode.content)
     return {
-      approval,
-      rollout,
-      setup,
+      ...session,
       models: {
         problems: [
           `opencode.json cannot be read: ${opencode.content.unreadable}`,
@@ -170,16 +203,10 @@ export async function dispatchChecks<Tx>(
       },
     };
   const providers = declaredProviders(opencode.content.parsed);
-  if (isModelProblems(providers))
-    return { approval, rollout, setup, models: providers };
+  if (isModelProblems(providers)) return { ...session, models: providers };
   const file = parseModels(models.content.parsed, providers);
-  if (isModelProblems(file)) return { approval, rollout, setup, models: file };
-  return {
-    approval,
-    rollout,
-    setup,
-    models: sessionModels(file, step, providers),
-  };
+  if (isModelProblems(file)) return { ...session, models: file };
+  return { ...session, models: sessionModels(file, step, providers) };
 }
 
 export async function checkedRollout<Tx>(

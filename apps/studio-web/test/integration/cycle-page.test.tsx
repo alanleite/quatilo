@@ -61,6 +61,7 @@ import {
   decisionStep,
   fixing,
   framed,
+  reopenedBet,
   specifying,
   specStep,
 } from "../../src/testing/cycle-fixtures.ts";
@@ -1064,4 +1065,45 @@ test("the journey's stage pills after a rerun: Execution is the one current stag
     );
   expect(markup.match(/aria-current="step"/g)).toHaveLength(1);
   expect(text(markup)).toContain("Rename");
+});
+
+test("the journey of a reopened flow lists the reopening with its reason and the superseded run (specs/110-reopen-step)", () => {
+  const markup = html(
+    <JourneyView
+      artifact={reopenedBet}
+      navigation={navigation}
+      flows={cycleFlows}
+      current={null}
+      title="Pix installments"
+      busy={false}
+      error={null}
+      onStart={noop}
+      go={noop}
+    />,
+  );
+  const t = text(markup);
+  expect(markup).toContain('aria-label="Reopenings"');
+  expect(t).toContain(
+    "Bet , flow run 3: Reopened from Decide by bea on 2026-12-07 11:00 UTC",
+  );
+  expect(t).toContain("The numbers changed after the pilot.");
+  expect(markup).toContain(
+    '<span class="cz-tag cz-tag--neutral">Superseded</span>',
+  );
+  expect(t).toContain("Flow run 2, as it was");
+  expect(t).toContain("Decide · step 2 of 2");
+  const plain = html(
+    <JourneyView
+      artifact={deciding}
+      navigation={navigation}
+      flows={cycleFlows}
+      current={null}
+      title="Pix"
+      busy={false}
+      error={null}
+      onStart={noop}
+      go={noop}
+    />,
+  );
+  expect(plain).not.toContain("Reopenings");
 });

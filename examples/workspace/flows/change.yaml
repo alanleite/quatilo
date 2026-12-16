@@ -6,6 +6,12 @@ version: 1
 id: change
 name: Change
 requires: [bet]
+# The artifact carries the tag feature, which names its pull requests feat:.
+tags: [feature]
+# An engineer may reopen the spec or the plan when they led to a bad
+# implementation; every later step then runs and is approved again.
+reopen:
+  roles: [engineering]
 steps:
   - id: spec
     name: Write the thin spec

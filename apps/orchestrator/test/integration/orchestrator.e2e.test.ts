@@ -1811,6 +1811,13 @@ describe("an approved plan reaches main, in dependency order (US1, US3, US4)", (
     expect(work[0]?.payload.code).toEqual({
       branch: `quatilo/${artifact}`,
       prepare: "continue",
+      pullRequest: {
+        title: expect.any(String),
+        links: expect.stringContaining(`- Artifact: `),
+        footer: expect.stringMatching(
+          /^Quatilo execution run [0-9a-f-]{36}, step implement, attempt 1$/,
+        ),
+      },
     });
     expect(JSON.stringify({ work, facts, log: orchestratorLog })).not.toContain(
       token,

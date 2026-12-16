@@ -8,11 +8,13 @@ import type {
   CodeReport,
   CodeRequest,
   PrepareMode,
+  PullRequestText,
   Service,
 } from "@quatilo/contracts";
+import { z } from "zod";
 import type { RunRef } from "./names.ts";
 
-export type { CodeReport, CodeRequest, PrepareMode, Service };
+export type { CodeReport, CodeRequest, PrepareMode, PullRequestText, Service };
 
 /** One repository to prepare: the service's id, where Git reaches it and its base branch. */
 export type Target = Readonly<{
@@ -138,13 +140,141 @@ export const commitMessage = (
 ): string =>
   `${input.skill}: run ${input.run.runId}, attempt ${input.run.attempt}\n\nCommitted by the Quatilo Runner ${input.runner} with what the session changed.\n`;
 
-/** The title and body of a pull request the Runner opens (research R11). */
-export const pullRequestText = (
-  input: Readonly<{ run: RunRef; branch: string }>,
-): Readonly<{ title: string; body: string }> => ({
-  title: `Quatilo: ${input.branch}`,
-  body: `Opened by the Quatilo Runner for the artifact's branch \`${input.branch}\`, after the run ${input.run.runId}, attempt ${input.run.attempt}.`,
+/**
+ * The file a code session may write in its output folder for the pull
+ * requests' description (specs/110-reopen-step), relative to `output/files/`:
+ * `{ "summary": "<Markdown>", "checks": ["<one line>", ...] }`.
+ */
+export const pullRequestFile = "pull-request.json";
+
+/** The largest `pull-request.json` the Runner reads; a larger one is invalid. */
+export const pullRequestFileMaxBytes = 1_048_576;
+
+/** The most characters GitHub accepts in a pull request's description. */
+export const pullRequestBodyMaxLength = 65_536;
+
+const oneLine = /^[^\r\n]+$/;
+const nonBlank = (text: string): boolean => text.trim() !== "";
+
+const sessionPullRequestSchema = z.strictObject({
+  summary: z.string().max(20_000).refine(nonBlank),
+  checks: z
+    .array(z.string().max(500).regex(oneLine).refine(nonBlank))
+    .max(50)
+    .default([]),
 });
+
+/** What the session wrote in `pull-request.json`, parsed. */
+export type SessionPullRequest = Readonly<{
+  summary: string;
+  checks: readonly string[];
+}>;
+
+/**
+ * The session's `pull-request.json`, or null when its bytes are not UTF-8,
+ * not JSON or not the file's shape: a summary of 1 to 20,000 characters
+ * that is not blank, and at most 50 checks, each one line of 1 to 500
+ * characters that is not blank. Missing checks are none. An invalid file
+ * never fails the step.
+ */
+export function parsePullRequestFile(
+  bytes: Uint8Array,
+): SessionPullRequest | null {
+  if (bytes.byteLength > pullRequestFileMaxBytes) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+  const parsed = sessionPullRequestSchema.safeParse(value);
+  return parsed.success
+    ? {
+        summary: parsed.data.summary.trim(),
+        checks: parsed.data.checks.map((c) => c.trim()),
+      }
+    : null;
+}
+
+/** The text and whether an existing pull request gets it (spec 110). */
+export type PullRequestTexts = Readonly<{
+  title: string;
+  body: string;
+  /** Whether an open pull request the Runner finds gets this title and body. */
+  update: boolean;
+}>;
+
+const cutNote = (limit: number) =>
+  `\n\n*The summary was cut here to keep the description within GitHub's ${String(limit).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} characters.*`;
+
+/** The first `length` UTF-16 units of `text`, never ending in half a surrogate pair. */
+const cutAt = (text: string, length: number): string => {
+  const cut = text.slice(0, Math.max(0, length));
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+};
+
+/**
+ * The description of the pull requests, from the requester's text and what
+ * the session wrote (spec 110): the summary, the links to the approved work,
+ * the checks and the footer, in that order. The summary is cut, with a note,
+ * when the whole would pass GitHub's limit.
+ */
+export function pullRequestBody(
+  text: PullRequestText,
+  session: SessionPullRequest | null,
+  limit: number = pullRequestBodyMaxLength,
+): string {
+  const links =
+    text.links.trim() === ""
+      ? "No approved work was named."
+      : text.links.trim();
+  const checks =
+    session === null || session.checks.length === 0
+      ? "The session reported no checks."
+      : session.checks.map((c) => `- ${c}`).join("\n");
+  const compose = (summary: string) =>
+    [
+      `## Summary\n\n${summary}`,
+      `## Approved work\n\n${links}`,
+      `## Checks\n\n${checks}`,
+      `---\n\n${text.footer}`,
+    ].join("\n\n");
+  const summary = session?.summary ?? "The session wrote no summary.";
+  const whole = compose(summary);
+  if (whole.length <= limit) return whole;
+  const room = limit - compose("").length - cutNote(limit).length;
+  return compose(`${cutAt(summary, room).trimEnd()}${cutNote(limit)}`);
+}
+
+/**
+ * The title and body of the pull requests the Runner ensures. A request
+ * with `pullRequest` (spec 110) names the title, and the body is
+ * `pullRequestBody`'s; an open pull request is updated only when the session
+ * also wrote a valid `pull-request.json`. A request without it, from an older
+ * requester, keeps the text of research R11 and never updates.
+ */
+export function pullRequestText(
+  input: Readonly<{
+    run: RunRef;
+    branch: string;
+    pullRequest?: PullRequestText;
+    session?: SessionPullRequest | null;
+  }>,
+): PullRequestTexts {
+  const session = input.session ?? null;
+  return input.pullRequest === undefined
+    ? {
+        title: `Quatilo: ${input.branch}`,
+        body: `Opened by the Quatilo Runner for the artifact's branch \`${input.branch}\`, after the run ${input.run.runId}, attempt ${input.run.attempt}.`,
+        update: false,
+      }
+    : {
+        title: input.pullRequest.title,
+        body: pullRequestBody(input.pullRequest, session),
+        update: session !== null,
+      };
+}
 
 /** The JSON of /run/input/repositories.json (contracts/step-request.md). */
 export const repositoriesFile = (

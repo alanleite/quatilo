@@ -48,6 +48,7 @@ import {
   framed,
   registering,
   registerStep,
+  reopenedBet,
   specifying,
   specStep,
 } from "../../src/testing/cycle-fixtures.ts";
@@ -900,4 +901,41 @@ test("after a rerun is asked, Reviews, PR and Merge are grey and Execution is th
   expect(
     pathProgress(rules, specifying, restarted).map((p) => p.state),
   ).toEqual(["current", "waiting", "waiting", "waiting"]);
+});
+
+test("a reopened flow: the journey follows the newer run, and a superseded run outside the journey says so (specs/110-reopen-step)", () => {
+  const path = journey(navigation, cycleFlows, reopenedBet);
+  expect(path.entries[1]).toMatchObject({
+    flow: "bet",
+    flowRun: "r7c",
+    step: "decision",
+  });
+  expect(journeyText(path.entries[1]?.state ?? { kind: "can-start" })).toBe(
+    "Decide · step 2 of 2",
+  );
+  expect(path.others).toEqual([]);
+  const [lane] = fixing.flowRuns;
+  if (lane === undefined) throw new Error("fixture");
+  const reopenedLane = journey(navigation, cycleFlows, {
+    ...fixing,
+    flowRuns: [
+      { ...lane, state: "superseded", supersededBy: "r5b" },
+      { ...lane, id: "r5b", ordinal: 2 },
+    ],
+  });
+  expect(
+    reopenedLane.others.map((e) => [e.flowRun, journeyText(e.state)]),
+  ).toEqual([
+    ["r5", "Superseded by a reopening"],
+    ["r5b", "Describe the fix · step 1 of 2"],
+  ]);
+  expect(reopenedLane.others[0]?.state).toEqual({
+    kind: "superseded",
+    by: "r5b",
+  });
+  expect(nextAction(reopenedBet, path, decisionStep("ana"))).toMatchObject({
+    kind: "open",
+    flowRun: "r7c",
+    step: "decision",
+  });
 });

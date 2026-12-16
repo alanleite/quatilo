@@ -45,6 +45,8 @@ A session step may override `model` and `thinking`; otherwise it uses `models.ya
 
 A step has exactly one of `session` and `merge`; at most one step is `merge`, and it is the last. `restart.roles` is read by the later spec that lets people run an execution again; this delivery validates it.
 
+An execution may declare `pullRequest: { titlePrefixes: { <tag>: <prefix> } }` (added by [spec 110](../../110-reopen-step/spec.md)): each key a tag, each prefix one line of 1 to 32 characters. Of the artifact's sorted tags, the first with a prefix goes before the pull request's title, with a space.
+
 An execution may select `rollout: { flow, step }` using safe names for the approved flow step. It then requires a merge step and follows the checks, admission and approved schedule in the [rollout contract](../../064-rollout-approval/contracts/rollout.md); an execution without it retains its existing behavior.
 
 ## `services/<name>.yaml`

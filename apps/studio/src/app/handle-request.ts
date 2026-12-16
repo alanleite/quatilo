@@ -31,6 +31,7 @@ import {
   readStep,
   readVersion,
   rename,
+  reopen,
   restartExecutionRun,
   resolveExecutionRun,
   decideLaunchRequest,
@@ -188,6 +189,8 @@ async function operate<Tx>(
       return answer(202, await resolveExecutionRun(ports, { ...op, person }));
     case "launch-decision":
       return answer(202, await decideLaunchRequest(ports, { ...op, person }));
+    case "reopen":
+      return answer(201, await reopen(ports, { ...op, person }));
     case "retry": {
       const asked = await retry(ports, { ...op, person });
       return isRefusal(asked)

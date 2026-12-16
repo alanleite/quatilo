@@ -136,15 +136,19 @@ export function roundWork(
   const skill = (
     kind === "start" ? step.skills.start : step.skills.revision
   ) as string;
-  const finished = artifact.runs.flatMap((r) =>
-    r.steps
-      .filter((s) => s.state === "finished")
-      .map((s) => ({
-        run: r,
-        stepIndex: s.index,
-        ...finishedContent(r, s.index),
-      })),
-  );
+  // A superseded run's steps no longer stand; the run that superseded it
+  // holds the ones carried over.
+  const finished = artifact.runs
+    .filter((r) => r.state !== "superseded")
+    .flatMap((r) =>
+      r.steps
+        .filter((s) => s.state === "finished")
+        .map((s) => ({
+          run: r,
+          stepIndex: s.index,
+          ...finishedContent(r, s.index),
+        })),
+    );
   const earlier = run.versions
     .filter((v) => v.stepIndex === stepIndex)
     .toSorted((a, b) => a.number - b.number);
@@ -182,6 +186,16 @@ export function roundWork(
       flow: { id: run.flow.id, name: run.flow.name, version: run.flow.version },
     },
     step: { id: step.id, name: step.name, version: number },
+    ...(run.reopened === null
+      ? {}
+      : {
+          reopened: {
+            flowRun: run.reopened.flowRun,
+            step: run.flow.steps[run.reopened.step]?.id,
+            reason: run.reopened.reason,
+            by: run.startedBy,
+          },
+        }),
     catalog: request.catalog,
     fields:
       kind === "start" || currentVersion === undefined

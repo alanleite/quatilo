@@ -14,6 +14,7 @@ Each is owned by `orchestrator`, version 1, actor `component/orchestrator`, with
 | `execution-rollout.wait-changed` | `pending: { kind: "resource-check" \| "external-merge", reason }` or null when a new valid check clears a resource hold |
 | `pull-request.branch-updated` | `service`, `repository`, `number`, `url` |
 | `pull-request.merged` | `service`, `repository`, `number`, `url`, `commit` |
+| `pull-request.closed` | `service`, `repository`, `number`, `url`, `branchDeleted`; caused by the `step.reopened` fact; `executionRun` is the artifact's latest execution run (added by [spec 110](../../110-reopen-step/spec.md)) |
 | `execution-run.cancelled` | `kind` (`failed`, `needs`, `limit`, `approval`, `nothing-to-merge`, `merge-timeout`, `merge-refused`, `setup`), `reason`, `need` (null unless needs) |
 | `execution-run.stopped` | `kind` (`partial-merge`, `merge-unknown`), `reason`, `merged` (services merged) |
 | `execution-run.resolved` | `request` (the person's resolution request fact id) |

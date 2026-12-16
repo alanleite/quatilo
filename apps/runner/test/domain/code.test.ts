@@ -116,11 +116,20 @@ describe("what the Runner composes", () => {
     });
   });
 
-  test("the pull request's title names the branch and its body the run", () => {
-    expect(pullRequestText({ run, branch: "quatilo/art-1" })).toEqual({
+  test("without the requester's text, the pull request's title names the branch, its body the run, and a found one is never updated", () => {
+    const legacy = {
       title: "Quatilo: quatilo/art-1",
       body: "Opened by the Quatilo Runner for the artifact's branch `quatilo/art-1`, after the run item-1, attempt 2.",
-    });
+      update: false,
+    };
+    expect(pullRequestText({ run, branch: "quatilo/art-1" })).toEqual(legacy);
+    expect(
+      pullRequestText({
+        run,
+        branch: "quatilo/art-1",
+        session: { summary: "Ignored.", checks: ["ignored"] },
+      }),
+    ).toEqual(legacy);
   });
 
   test("the session's repositories file", () => {

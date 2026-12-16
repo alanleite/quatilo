@@ -93,7 +93,7 @@ describe("running an execution again from scratch", () => {
     expect(again.starts[0]?.prepare).toBe("from-scratch");
     const item = o.work()[workBefore];
     expect(o.work()).toHaveLength(workBefore + 1);
-    expect(item?.payload.code).toEqual({
+    expect(item?.payload.code).toMatchObject({
       branch: before.branch,
       prepare: "from-scratch",
     });

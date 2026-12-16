@@ -521,7 +521,7 @@ describe("waits and failures (FR-014 to FR-018)", () => {
     await o.watch();
     expect(o.code.control.merges()).toEqual([]);
     const last = o.work().at(-1);
-    expect(last?.payload.code).toEqual({
+    expect(last?.payload.code).toMatchObject({
       branch: "quatilo/art-m",
       prepare: "update",
     });

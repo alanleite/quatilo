@@ -20,20 +20,23 @@ import {
 import { type Refusal, refusal } from "./errors.ts";
 import {
   type Actor,
+  approvalLost,
   flowRunFinished,
   flowRunStarted,
   personActor,
   reacted,
   roundFailed,
   stepFinished,
+  stepReopened,
   studioActor,
   versionRecorded,
 } from "./facts.ts";
 import { checkFields, declaredFields, type Field, sameJson } from "./fields.ts";
 import type { Flow, StepDecl } from "./flow.ts";
 import { admitGeneratedLibraryFiles, generatedLibraryFact } from "./library.ts";
+import { type ExecutionHold, reopenOption } from "./reopen.ts";
 import { startRefusal } from "./requires.ts";
-import { captureManifests, roundWork } from "./round.ts";
+import { captureManifests, finishedContent, roundWork } from "./round.ts";
 import { counts, progress, type ReactionKind } from "./rule.ts";
 import {
   type Artifact,
@@ -50,6 +53,7 @@ import {
   type RoundKind,
   type StepRow,
   type Version,
+  newestRun,
   versionOf,
 } from "./run.ts";
 import { retag } from "./tags.ts";
@@ -394,6 +398,14 @@ function startStep(
 ): Decided {
   const run = runOf(artifact, runId);
   const step = stepDecl(run, stepIndex);
+  // A run a reopening started revises the step's earlier version when it
+  // can, so the round takes it and the new upstream versions as input.
+  if (
+    run.reopened !== null &&
+    stepRow(run, stepIndex).currentVersion !== null &&
+    step.skills.revision !== undefined
+  )
+    return beginRound(artifact, runId, stepIndex, "revision", ctx);
   if (step.skills.start !== undefined)
     return beginRound(artifact, runId, stepIndex, "start", ctx);
   const fields = isProblems(ctx.catalog)
@@ -499,7 +511,7 @@ function finishStep(
   return inOrder(artifact, [
     () => finished,
     tagged,
-    () => ({
+    (a) => ({
       changes: [
         {
           kind: "set-flow-run",
@@ -510,7 +522,9 @@ function finishStep(
         },
         { kind: "set-artifact-run", artifact: artifact.id, flowRun: null },
       ],
-      facts: [flowRunFinished({ id: ctx.take(), time: ctx.now, actor, run })],
+      facts: [
+        flowRunFinished({ id: ctx.take(), time: ctx.now, actor, run }, a.title),
+      ],
       work: [],
     }),
   ]);
@@ -605,6 +619,11 @@ export function startFlowRun(
   return { ...decided, artifact: base.id, flowRun: runId };
 }
 
+const superseded = refusal(
+  "flow-run-superseded",
+  "the flow run was superseded by a reopening; it no longer changes",
+);
+
 /** The step a write names, after the checks every write passes (FR-009, in its order). */
 function writable(
   artifact: Artifact,
@@ -616,6 +635,7 @@ function writable(
   const index = run?.flow.steps.findIndex((s) => s.id === target.step) ?? -1;
   if (run === undefined || index < 0)
     return refusal("not-found", "no such flow run or step");
+  if (run.state === "superseded") return superseded;
   const row = stepRow(run, index);
   if (row.state === "finished")
     return refusal("step-finished", "the step is finished; it never changes");
@@ -873,6 +893,7 @@ export function retryRound(
   const index = run?.flow.steps.findIndex((s) => s.id === input.step) ?? -1;
   if (run === undefined || index < 0)
     return refusal("not-found", "no such flow run or step");
+  if (run.state === "superseded") return superseded;
   const row = stepRow(run, index);
   if (row.state !== "failed")
     return refusal("round-not-failed", "only a failed round is asked again");
@@ -988,6 +1009,7 @@ export function recordAttemptEnd(
   const { run, round, item } = found;
   const row = stepRow(run, round.stepIndex);
   const current =
+    run.state !== "superseded" &&
     round.state === "writing" &&
     row.state === "writing" &&
     row.currentRound === round.id;
@@ -1026,7 +1048,11 @@ export function recordAttemptEnd(
             ...item,
             ending: "invalid",
             attempts,
-            problems: ["the round is no longer the step's current round"],
+            problems: [
+              run.state === "superseded"
+                ? "the flow run was superseded by a reopening"
+                : "the round is no longer the step's current round",
+            ],
           },
         },
       ],
@@ -1208,4 +1234,151 @@ export function recordAttemptEnd(
           })
         : failRound(a, run.id, round, used, problems, ctx),
   ]);
+}
+
+/**
+ * Reopens a finished step of the artifact's newest flow run with a reason
+ * (docs/architecture/studio.md, "Reopening a step"; specs/110-reopen-step).
+ * History is never edited: a new flow run, with the reopened run's copy of
+ * the flow, copies every version with its inputs, comments and reactions;
+ * the steps before the reopened one are finished there on their approved
+ * versions, and the reopened step and the later ones wait on their last
+ * version. The reopened run is superseded, each finished step from the
+ * reopened one on loses its approval, and the reopened step starts at once.
+ */
+export function reopenStep(
+  artifact: Artifact,
+  input: Readonly<{
+    flowRun: string;
+    step: string;
+    person: string;
+    roles: readonly string[];
+    reopenRoles: readonly string[] | undefined;
+    hold: ExecutionHold;
+    reason: string;
+  }>,
+  context: Context,
+): Started | Refusal {
+  const run = findRun(artifact, input.flowRun);
+  const k = run?.flow.steps.findIndex((s) => s.id === input.step) ?? -1;
+  if (run === undefined || k < 0)
+    return refusal("not-found", "no such flow run or step");
+  const option = reopenOption({ artifact, run, stepIndex: k, ...input });
+  if (!option.canReopen)
+    return refusal(option.reason.code, option.reason.message);
+  const ctx = withTaker(context);
+  const actor = personActor(input.person);
+  const newId = ctx.take();
+  const reason = input.reason.trim();
+  const reopened = stepRow(run, k);
+  const lost = run.steps.filter(
+    (row) => row.index >= k && row.state === "finished",
+  );
+  const decided = inOrder(artifact, [
+    () => ({
+      changes: [
+        {
+          kind: "set-flow-run",
+          id: run.id,
+          state: "superseded",
+          currentStep: run.currentStep,
+          finishedAt: run.finishedAt,
+        },
+        {
+          kind: "insert-flow-run",
+          id: newId,
+          artifact: artifact.id,
+          ordinal: (newestRun(artifact)?.ordinal ?? 0) + 1,
+          flow: run.flow,
+          startedBy: input.person,
+          startedAt: ctx.now,
+          reopened: { flowRun: run.id, step: k, reason },
+        },
+        { kind: "set-artifact-run", artifact: artifact.id, flowRun: newId },
+        ...run.versions.map((version) => ({
+          kind: "insert-version" as const,
+          flowRun: newId,
+          version,
+        })),
+        ...run.inputs.map((saved) => ({
+          kind: "upsert-input" as const,
+          flowRun: newId,
+          input: saved,
+        })),
+        ...run.comments.map((comment) => ({
+          kind: "insert-comment" as const,
+          flowRun: newId,
+          comment: { ...comment, id: ctx.take() },
+        })),
+        ...run.reactions.map((reaction) => ({
+          kind: "insert-reaction" as const,
+          flowRun: newId,
+          reaction: { ...reaction, id: ctx.take() },
+        })),
+        ...run.steps.map((row) => ({
+          kind: "set-step" as const,
+          flowRun: newId,
+          step: {
+            index: row.index,
+            state: row.index < k ? ("finished" as const) : ("waiting" as const),
+            currentVersion: row.currentVersion,
+            currentRound: null,
+          },
+        })),
+        {
+          kind: "set-flow-run",
+          id: newId,
+          state: "running",
+          currentStep: k,
+          finishedAt: null,
+        },
+      ],
+      facts: [
+        stepReopened(
+          { id: ctx.take(), time: ctx.now, actor, run },
+          {
+            stepIndex: k,
+            number: reopened.currentVersion as number,
+            reason,
+            roles: input.roles,
+            newFlowRun: newId,
+          },
+        ),
+        ...lost.map((row) =>
+          approvalLost(
+            { id: ctx.take(), time: ctx.now, actor: studioActor, run },
+            {
+              stepIndex: row.index,
+              number: row.currentVersion as number,
+              reopenedStep: k,
+              approvals: finishedContent(run, row.index)
+                .approvals.filter((approval) => approval.counts)
+                .map(({ person, roles }) => ({ person, roles })),
+            },
+          ),
+        ),
+      ],
+      work: [],
+    }),
+    (a) => ({
+      changes: [],
+      facts: [
+        flowRunStarted({
+          id: ctx.take(),
+          time: ctx.now,
+          actor,
+          run: runOf(a, newId),
+        }),
+      ],
+      work: [],
+    }),
+    (a) =>
+      retag(a, newId, null, {
+        id: ctx.take,
+        time: ctx.now,
+        actor: studioActor,
+      }),
+    (a) => startStep(a, newId, k, actor, ctx),
+  ]);
+  return { ...decided, artifact: artifact.id, flowRun: newId };
 }

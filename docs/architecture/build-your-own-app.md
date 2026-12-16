@@ -72,6 +72,9 @@ The app reads `GET /artifacts/{artifact}/events` for the history and its `positi
 **Name the version, let the server decide**\
 Each input, comment and reaction names the version the person saw, and a reaction also the library's selection revision; reading a step lists the actions the caller may take now. An app offers only those actions, and when a write is refused because the version or selection changed, it reads the step again and shows what changed. The rules are in [Studio](/architecture/studio#studio-api), "Every write names its version" and "The server decides".
 
+**Reopening a step**\
+Reading an artifact gives each finished step of its newest flow run a `reopen` object, `canReopen` with a `reason` when it is false, and reading such a step gives the same object and lists `reopen` among its actions. An app offers Reopen with a field for the reason only when `canReopen` is true, and shows the reason's message otherwise, such as a frozen artifact or an execution still running. `POST /flow-runs/{id}/steps/{step}/reopen` answers the new flow run, where the app takes the person next. A superseded run keeps `state: superseded` and `supersededBy`, and the new run's `reopened` names the run it came from, the step, the reason, who reopened and when; activity shows `step.reopened`, `version.approval-lost` and `pull-request.closed`, as [Studio](/architecture/studio#reopening-a-step) describes.
+
 **Saving inputs**\
 The Studio web app saves an input when the person leaves the field, the step or the page, and before a reaction, asking for `keepalive` so a save sent as the page closes still arrives.
 
@@ -105,7 +108,7 @@ A link cannot carry the token, so the app downloads with `fetch` and the header 
 Reading an artifact and each summary of the versioned list carry the artifact's `tags`, the tags its flows gave it, as [Studio](/architecture/studio#the-parts) describes. An app that gives a kind of work its own interface, such as a short screen for a `hotfix` and a long one for a `long-term-plan`, decides by tag, never by the flow's name or the title, and shows a tag it does not know as plain text. `GET /v1/artifacts?tag=hotfix` lists only the artifacts that carry the tag; a text out of the tag format answers 400 `invalid-request`.
 
 **Where the artifact has been**\
-A summary's `flowRun` is the flow run going now when its `state` is `running`, since an artifact has at most one going and it is always the latest; otherwise it is the latest finished one. `finishedFlowRuns` lists every flow run that finished on the artifact, oldest first, with its flow and when it finished. `GET /v1/artifacts?finishedFlow=plan` lists the artifacts where `plan` finished, whatever runs on them now; `flow` instead filters by the flow of the current or latest flow run. Each tag change also reaches the artifact's activity as an `artifact.tags-changed` event.
+A summary's `flowRun` is the flow run going now when its `state` is `running`, since an artifact has at most one going and it is always the latest; otherwise it is the latest finished one. A superseded run is never the latest, since the run that superseded it is newer, and it is not among the finished ones. `finishedFlowRuns` lists every flow run that finished on the artifact, oldest first, with its flow and when it finished. `GET /v1/artifacts?finishedFlow=plan` lists the artifacts where `plan` finished, whatever runs on them now; `flow` instead filters by the flow of the current or latest flow run. Each tag change also reaches the artifact's activity as an `artifact.tags-changed` event.
 
 ## Navigation
 
