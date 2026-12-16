@@ -54,8 +54,8 @@ Every published release is a version: the tag `vMAJOR.MINOR.PATCH`, such as
 `v0.1.0`, and a GitHub release of the same name marked Latest. Pushing an
 annotated version tag on a commit of `main` publishes it, and the tag's message
 is the release notes. A merge to `main` publishes nothing: the release workflow
-builds it, proves the upgrade from the highest published version and keeps the
-bundles as workflow artifacts. A version's `release.json` and manifests carry
+builds and attests it, proves the upgrade from the highest published version
+and keeps the bundles as workflow artifacts. A version's `release.json` and manifests carry
 its `version`; a build without one, such as a build of `main`, is named
 `release-<commit>`. `quatilo --version` prints the version, or that name, with
 the commit and its UTC time.

@@ -40,4 +40,4 @@ Pushing a tag publishes to everyone. Never create or push a tag without the main
 
 6. Follow the run with `gh run list --workflow release.yml --event push --limit 1` and `gh run watch <id>`, then confirm with `gh release view <version>` and `gh release list --limit 3` that it is published, Latest, with the notes. If a job fails, rerun it with `gh run rerun <id> --failed` once the cause is fixed outside the tag. Never move or delete a pushed tag without the maintainer's decision.
 
-To rehearse the workflow itself without a tag, dispatch it on a branch: `gh workflow run release.yml --ref <branch> -f rehearse=<version>`. It builds, proves the upgrade from the version below and runs the publisher without writing anything.
+To rehearse the workflow itself without a tag, dispatch it on a branch: `gh workflow run release.yml --ref <branch> -f rehearse=<version>`. It checks the version, builds with it, verifies the version below and runs the publisher, logging each write without making it. It attests nothing and proves no upgrade; the run of `main` proves the upgrade of the same code.
