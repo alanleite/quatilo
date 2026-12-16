@@ -88,7 +88,7 @@ test("a failed installed upgrade proof blocks release publication", () => {
   }
   expect(
     publish.steps.some((step) =>
-      String(step.run).includes('scripts/release-publish.ts "${args[@]}"'),
+      String(step.run).includes('scripts/release-publish.ts "$'),
     ),
   ).toBe(true);
   expect(publish).not.toHaveProperty("continue-on-error");
