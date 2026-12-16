@@ -9,56 +9,42 @@ const demo = null;
 const install = "curl -fsSL https://raw.githubusercontent.com/alanleite/quatilo/main/install.sh | sh";
 const feedback = ref("");
 
-// Three treatments of the product imagery for review: a (floating cut-outs),
-// b (faded Studio screen with the key widget lifted), c (Studio screen in perspective).
-const variant = import.meta.env.VITE_LANDING_MEDIA || "b";
+// The public Acme Studio demo; ?scene= opens it at that moment of the story.
+const liveDemo = "https://alanleite.github.io/quatilo-acme-demo/";
+const demoAt = (scene) => `${liveDemo}?scene=${scene}`;
 const media = {
   define: {
-    aspect: "700 / 412", tiltAspect: "700 / 440",
-    float: [{ id: "why", x: 0, y: 0, w: 38 }, { id: "target", x: 31, y: 29, w: 38, z: 2 }, { id: "known", x: 62, y: 58, w: 38, z: 3 }],
-    layout: "define-0", crop: [290, 110, 1110, 650], lift: [{ id: "known", at: "known", w: 44 }],
+    aspect: "700 / 440", layout: "define-0",
     front: [{ id: "target", x: 4, y: 52, w: 40, z: 2 }, { id: "known", x: 50, y: 36, w: 46, z: 3 }],
     mobile: ["target", "known"],
   },
   mockup: {
-    aspect: "700 / 420", tiltAspect: "700 / 440",
-    float: [{ id: "mockup-frame", x: 0, y: 0, w: 84 }, { id: "mockup-comment-m", x: 42, y: 68, w: 58, z: 2 }],
-    layout: "mockup-0", crop: [200, 130, 1000, 780], lift: [{ id: "mockup-comment-m", at: "mockup-comment", w: 56 }],
+    aspect: "700 / 440", layout: "mockup-0",
     front: [{ id: "mockup-detail", x: 4, y: 6, w: 44 }, { id: "mockup-comment-m", x: 38, y: 66, w: 58, z: 2 }],
     mobile: ["mockup-detail", "mockup-comment-m"],
   },
   approvals: {
-    aspect: "700 / 360", tiltAspect: "700 / 420",
-    float: [{ id: "revised-frame", x: 0, y: 14, w: 62 }, { id: "approved", x: 65, y: 0, w: 35, z: 2 }],
-    layout: "revision-0", crop: [480, 30, 960, 700], lift: [{ id: "approved", at: "approved", w: 36 }],
+    aspect: "700 / 420", layout: "revision-0",
     front: [{ id: "revised-change-m", x: 2, y: 44, w: 54 }, { id: "approved", x: 60, y: 6, w: 36, z: 2 }],
     mobile: ["approved-m", "revised-change-m"],
   },
   merge: {
-    aspect: "700 / 350", tiltAspect: "700 / 390",
-    float: [{ id: "review-steps", x: 0, y: 0, w: 86 }, { id: "review-wait-m", x: 40, y: 43, w: 56, z: 2 }, { id: "merged-banner-m", x: 4, y: 77, w: 50, z: 3 }],
-    layout: "review-0", crop: [250, 290, 1150, 610], lift: [{ id: "review-merge", at: "review-merge", w: 36 }],
-    front: [{ id: "merged-banner-m", x: 4, y: 70, w: 52 }, { id: "review-merge", x: 50, y: 30, w: 38, z: 2 }],
+    aspect: "700 / 390", layout: "review-0",
+    front: [{ id: "review-merge", x: 50, y: 30, w: 38, z: 2 }, { id: "merged-banner-m", x: 4, y: 70, w: 52 }],
     mobile: ["review-merge-m", "merged-banner-m"],
   },
   guardrails: {
-    aspect: "700 / 400", tiltAspect: "700 / 420",
-    float: [{ id: "guard-api", x: 24, y: 0, w: 72 }, { id: "guard-page", x: 0, y: 21, w: 84, z: 2 }],
-    layout: "launch-0", crop: [380, 0, 900, 800], lift: [{ id: "guard-page", at: "guard-page", w: 87 }],
+    aspect: "700 / 420", layout: "launch-0",
     front: [{ id: "guard-page-m", x: 40, y: 34, w: 56 }],
     mobile: ["guard-page-m"],
   },
   decision: {
-    aspect: "700 / 330", tiltAspect: "700 / 390",
-    float: [{ id: "ab-bars", x: 0, y: 0, w: 86 }, { id: "ab-decision-m", x: 46, y: 40, w: 52, z: 2 }],
-    layout: "launch-1", crop: [380, 0, 900, 800], lift: [{ id: "ab-bars", at: "ab-bars", w: 87 }, { id: "ab-decision-m", at: "ab-decision", w: 52, dy: -4 }],
+    aspect: "700 / 390", layout: "launch-1",
     front: [{ id: "ab-bars-m", x: 4, y: 22, w: 56 }, { id: "ab-decision-m", x: 44, y: 46, w: 52, z: 2 }],
     mobile: ["ab-bars-m", "ab-decision-m"],
   },
   learning: {
-    aspect: "700 / 330", tiltAspect: "700 / 400",
-    float: [{ id: "reading-evidence-m", x: 0, y: 0, w: 52 }, { id: "learned-card", x: 55, y: 22, w: 43, z: 2 }],
-    layout: "learned-1", crop: [300, 220, 1100, 680], lift: [{ id: "learned-card", at: "learned-card", w: 44 }],
+    aspect: "700 / 400", layout: "learned-1",
     front: [{ id: "reading-evidence-m", x: 2, y: 40, w: 50 }, { id: "learned-card", x: 52, y: 26, w: 44, z: 2 }],
     mobile: ["reading-evidence-m", "learned-card-m"],
   },
@@ -79,6 +65,7 @@ async function copyInstall() {
   <div class="landing">
     <header>
       <a class="brand" :href="withBase('/')"><img :src="withBase('/favicon.svg')" alt="" width="26" height="26">Quatilo</a>
+      <a :href="liveDemo + '?scene=start'" target="_blank" rel="noopener">Live demo ↗</a>
       <a :href="withBase('/product/why.html')">Docs</a>
     </header>
     <main>
@@ -87,8 +74,8 @@ async function copyInstall() {
         <h1>Unlock human creativity <span>through autonomous software engineering.</span></h1>
         <p><strong>You decide what to build and how to measure success.</strong> AI agents turn your approved plan into a working experiment. Quatilo enforces your rules from approval to rollout.</p>
         <div class="actions">
-          <a class="pill primary" href="#get-started">Get started →</a>
-          <a class="pill" href="#example">Follow an example ↓</a>
+          <a class="pill primary" :href="demoAt('start')" target="_blank" rel="noopener">Try the live demo ↗</a>
+          <a class="pill" href="#get-started">Get started →</a>
         </div>
         <div class="cinema">
           <video v-if="demo" controls playsinline muted autoplay loop aria-label="Acme Studio product demo"
@@ -108,8 +95,9 @@ async function copyInstall() {
             <h2>Delivery date on product pages</h2>
             <p><strong>“When will my order arrive?”</strong> Shoppers ask support because “Ships in 1–3 business days” doesn’t tell them. Maya suggests showing a date.</p>
             <p>In a five-second test proposed by AI, Maya and Leo find that 31 of 40 shoppers remember the date. Will more people add the shoes to their cart?</p>
+            <a class="live" :href="demoAt('bet')" target="_blank" rel="noopener">See it in the live demo ↗</a>
           </div>
-          <LandingMedia :spec="media.define" :variant="variant" side="right" />
+          <LandingMedia :spec="media.define" side="right" />
         </section>
         <section>
           <div>
@@ -118,16 +106,18 @@ async function copyInstall() {
             <p>An agent drafts the spec and preview. Maya approves, but Quatilo waits for engineering. Leo pins a comment:</p>
             <blockquote>“Put the cut-off on the same line as the date. Two lines push Add to cart below the fold on a phone.”</blockquote>
             <p>Leo requests changes. The agent writes version 2.</p>
+            <a class="live" :href="demoAt('approval')" target="_blank" rel="noopener">See it in the live demo ↗</a>
           </div>
-          <LandingMedia :spec="media.mockup" :variant="variant" side="left" />
+          <LandingMedia :spec="media.mockup" side="left" />
         </section>
         <section>
           <div>
             <div class="doc-group-label">Spec approval</div>
             <h3>New version, new approvals.</h3>
             <p><strong>Maya’s first approval stays with version 1.</strong> Now the date and cut-off fit on one line. Maya and Leo both approve version 2. Only then can the agent plan the work.</p>
+            <a class="live" :href="demoAt('mockup')" target="_blank" rel="noopener">See it in the live demo ↗</a>
           </div>
-          <LandingMedia :spec="media.approvals" :variant="variant" side="right" />
+          <LandingMedia :spec="media.approvals" side="right" />
         </section>
         <section>
           <div>
@@ -135,9 +125,10 @@ async function copyInstall() {
             <h3>Tests pass. Can we merge?</h3>
             <p>Sam reviews and approves the plan: build the delivery estimate API, put the date behind a feature flag and check the layout at 375 pixels.</p>
             <p><strong>Agents build and test the change.</strong> Quatilo waits for code review before merging both pull requests.</p>
-            <a :href="withBase('/product/workspace.html')">Explore the workspace →</a>
+            <a class="live" :href="demoAt('execution')" target="_blank" rel="noopener">See it in the live demo ↗</a>
+            <a class="more" :href="withBase('/product/workspace.html')">Explore the workspace →</a>
           </div>
-          <LandingMedia :spec="media.merge" :variant="variant" side="left" />
+          <LandingMedia :spec="media.merge" side="left" />
         </section>
         <section>
           <div>
@@ -145,8 +136,9 @@ async function copyInstall() {
             <h3>What keeps the test safe?</h3>
             <p><strong>Quatilo checks for errors every 15 minutes for two hours.</strong> Half the product page sessions show the shipping range (A), half the date (B).</p>
             <p>Page errors rise briefly in B. Both groups stay below the red lines: 0.5% for page errors per group and 2% across the API.</p>
+            <a class="live" :href="demoAt('metrics')" target="_blank" rel="noopener">See it in the live demo ↗</a>
           </div>
-          <LandingMedia :spec="media.guardrails" :variant="variant" side="right" />
+          <LandingMedia :spec="media.guardrails" side="right" />
         </section>
         <section>
           <div>
@@ -154,17 +146,18 @@ async function copyInstall() {
             <h3>Show the date to everyone?</h3>
             <p><strong>The add-to-cart rate is 9.4% with the date and 8.1% without it.</strong> The gain of 1.3 percentage points (about 16%) beats Maya’s one-point target.</p>
             <p>Quatilo waits for Sam: expand, turn off the date or check again? <strong>Sam rolls it out to everyone.</strong></p>
+            <a class="live" :href="demoAt('comparison')" target="_blank" rel="noopener">See it in the live demo ↗</a>
           </div>
-          <LandingMedia :spec="media.decision" :variant="variant" side="left" />
+          <LandingMedia :spec="media.decision" side="left" />
         </section>
         <section>
           <div>
             <div class="doc-group-label">Findings</div>
             <h3>What did the team learn?</h3>
             <p>Maya records the result and reviews the agent’s interpretation. The evidence supports showing a date for <strong>in-stock products</strong>. A question for the next experiment: would a date help in the cart or at checkout too?</p>
-            <a :href="withBase('/story/learned.webp')" target="_blank" rel="noopener">See the outcome on mobile ↗</a>
+            <a class="live" :href="demoAt('result')" target="_blank" rel="noopener">See it in the live demo ↗</a>
           </div>
-          <LandingMedia :spec="media.learning" :variant="variant" side="right" />
+          <LandingMedia :spec="media.learning" side="right" />
         </section>
       </article>
       <section class="start" id="get-started" aria-labelledby="start-title">
@@ -292,14 +285,44 @@ pre {
   font-size: .85rem;
   user-select: all;
 }
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 24px;
+  padding: 7px 15px 7px 13px;
+  border-radius: 99px;
+  background: var(--vp-c-brand-soft);
+  font-size: .9rem;
+}
+.live::before {
+  content: "";
+  border-block: 4.5px solid transparent;
+  border-left: 7px solid currentColor;
+}
+.live:hover { text-decoration: none; background: var(--vp-c-default-soft); }
+.more { display: block; margin-top: 16px; }
 [role=status] { min-height: 1.65em; font-size: .9rem; }
 .start { padding-bottom: 0; }
 nav.actions { margin: 12px 0 56px; }
 footer { padding: 28px 0; }
 footer a:hover, footer a:focus-visible { color: var(--vp-c-brand-1); }
 @media (prefers-reduced-motion: no-preference) {
+  .intro > * {
+    animation: arrive .9s cubic-bezier(.2, .7, .2, 1) both;
+  }
+  .intro > :nth-child(2) { animation-delay: .08s; }
+  .intro > :nth-child(3) { animation-delay: .16s; }
+  .intro > :nth-child(4) { animation-delay: .26s; }
+  .intro > .cinema { animation: arrive-wide 1.1s cubic-bezier(.2, .7, .2, 1) .38s both; }
+  @keyframes arrive {
+    from { opacity: 0; transform: translateY(18px); }
+  }
+  @keyframes arrive-wide {
+    from { opacity: 0; transform: translateY(36px) scale(.97); }
+  }
   @supports (animation-timeline: view()) {
-    article section > * {
+    article section > div {
       animation: enter linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 35%;
