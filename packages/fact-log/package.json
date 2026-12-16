@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@quatilo/contracts": "workspace:*",
-    "postgres": "4.2.0"
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.5"

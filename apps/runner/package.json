@@ -15,7 +15,7 @@
     "@quatilo/runner-control": "workspace:*",
     "@quatilo/work-queue": "workspace:*",
     "js-yaml": "5.5.1",
-    "postgres": "4.2.0",
+    "postgres": "4.3.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
