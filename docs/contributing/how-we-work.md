@@ -44,11 +44,8 @@ Run `bun run feature:sync` in the worktree. It fetches `origin/main`, rebases th
 **Branches and feature folders**\
 `/speckit.specify` creates a folder under `specs/` for each feature and records its location in `.specify/feature.json`. The folder takes the number of the branch `feature:start` created, such as `specs/003-fact-log` on branch `003-fact-log`, because that number is checked against every local and remote branch, while a worktree's `specs/` holds only the specs already merged. Spec Kit itself creates no branch here. The spec, plan, tasks and supporting design documents live in that feature folder.
 
-**Explore and verify**\
-Use pstack to explore alternatives and verify work where its skills apply. It complements the Spec Kit workflow and deterministic checks; it does not replace human decisions or approval.
-
-**Ponytail**\
-OpenCode sessions in the repository load [Ponytail](https://github.com/DietrichGebert/ponytail), an MIT-licensed plugin that adds a "lazy senior developer" ruleset to every turn, plus its `/ponytail` commands and skills. `opencode.json` pins the version; OpenCode downloads that package from npm into its cache and runs it inside its own server, so it needs no Node. To upgrade, read the new release and change the pin. `/ponytail lite|full|ultra|off` sets the level for every OpenCode project on the machine, because the plugin keeps it in `~/.config/opencode/.ponytail-active`. Where Ponytail disagrees with a project rule, the project rule wins, as `AGENTS.md` says; `/ponytail-review` and `/ponytail-audit` are reports a person asks for, not model review.
+**Agent tooling**\
+The repository holds only the project's agent tooling: Spec Kit, in `.specify/` and the `/speckit.*` commands in `.opencode/commands`, and Quatilo's skills in `.opencode/skills`: `quatilo-review`, `quatilo-verify`, `create-verification-skill` and `maintain-verification-skill`. Each maintainer keeps their own skills, plugins and model choices in their global OpenCode configuration, outside the repository, so no model or provider of anyone's machine is committed. That includes the reviewer models `quatilo-review` dispatches: at least two, from different model families, chosen by the maintainer in their configuration, as the skill says. Personal tooling complements the Spec Kit workflow and deterministic checks; where it disagrees with a project rule, the project rule wins, and it never replaces human decisions or approval.
 
 ## Checks
 
@@ -56,7 +53,7 @@ OpenCode sessions in the repository load [Ponytail](https://github.com/DietrichG
 Every check is a deterministic script that gives the same answer every time, and the `quatilo-verify` skill knows how to run them, so people and agents verify the same way.
 
 **One command**\
-Run `bun install`, then `bun run check`. It runs, in order: `lint`, `format:check`, `typecheck`, `architecture:check`, `database:check`, `markdown:check`, `contracts:check` (the event contracts schema drift check), `test:suites`, `test`, `docs:check`, `skills:check` and `pstack:models:test`. `test` runs `test:synthetic`: no PostgreSQL, Docker, network or model provider. `bun run check:fast` runs the same list with `test:fast` instead of `test` and without `docs:check`. Both read the list from `scripts/check.ts`. `bun run test:integration` runs integration separately, never as part of either local check.
+Run `bun install`, then `bun run check`. It runs, in order: `lint`, `format:check`, `typecheck`, `architecture:check`, `database:check`, `markdown:check`, `contracts:check` (the event contracts schema drift check), `test:suites`, `test`, `docs:check` and `skills:check`, which validates the frontmatter, IDs and relative links of the skills in `.opencode/skills`. `test` runs `test:synthetic`: no PostgreSQL, Docker, network or model provider. `bun run check:fast` runs the same list with `test:fast` instead of `test` and without `docs:check`. Both read the list from `scripts/check.ts`. `bun run test:integration` runs integration separately, never as part of either local check.
 
 **Time budget**\
 The commit hook's `check:fast` has a 60-second wall-time budget, the synthetic `check` has 480 seconds, and `test:integration` has 480 seconds. The checks print timings and write `.check/timing-fast.md` or `.check/timing-full.md`; integration prints its time. A run over budget fails. Do not remove or weaken tests to meet a budget. Synthetic tests use four workers; integration uses one worker and one disposable database per CPU, at most four.

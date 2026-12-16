@@ -72,7 +72,7 @@ For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot
 ### 1a. Start the Parallel Review
 
 Load the `quatilo-review` skill and start its artifact review now: dispatch all
-`code-reviewer` models at the same time, with its closed neutral brief. Its read
+its reviewer models at the same time, with its closed neutral brief. Its read
 list is every file in FEATURE_DIR, `AGENTS.md`, `docs/architecture/decisions.md`,
 `docs/architecture/code.md`, the constitution and the architecture pages SPEC cites, as the skill's "Read list"
 builds it; reviewers read nothing else. Fill the brief's "Out of scope" and "Deployment context" from

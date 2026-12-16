@@ -248,7 +248,7 @@ Append to the **end** of `tasks.md`, per the append contract:
 - On `converged`: no further implement pass is needed for this feature's specified scope.
   Run `bun run check`, which includes `lint` with the code rules and
   `architecture:check`, then the code review of the `quatilo-review` skill: all
-  `code-reviewer` models at the same time, briefed with the spec, its "Out of
+  its reviewer models at the same time, briefed with the spec, its "Out of
   Scope" and its "Deployment Context", one consolidated result. The brief is
   closed: reviewers read only the diff against `main` and the read list the
   skill builds (the feature folder, `AGENTS.md`, `docs/architecture/decisions.md`,

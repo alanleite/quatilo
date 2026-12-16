@@ -38,12 +38,15 @@ Do not add rounds at other steps. Run a round elsewhere only when a person asks.
    the round ends.
 2. **Build the read list.** See "Read list". Every reviewer gets the same list,
    and nothing else may be read except as the brief allows.
-3. **Resolve the reviewers.** Run
-   `bun .opencode/pstack/resolve-model.ts code-reviewer` from the project root.
-   It must return `configured` with a list of at least two models. On an error,
-   `absent` or `unconfigured`, stop and report: never review with fewer models.
-   The maintainer authorizes the models resolved by quatilo-review for these
-   review rounds, including the configured fallback where this skill permits it.
+3. **Resolve the reviewers.** The maintainer chooses the reviewer models, and
+   optionally one fallback model, in their own configuration outside the
+   repository; the instructions of the session say where to read them. They
+   must be at least two exact model IDs from different model families. When
+   no configuration names them, or it names fewer than two or two of the same
+   family, stop and report: never review with fewer models and never pick
+   them yourself. The maintainer authorizes the models resolved by
+   quatilo-review for these review rounds, including the configured fallback
+   where this skill permits it.
 4. **Dispatch all reviewers in one response.** Record the time with
    `date -u +%Y-%m-%dT%H:%M:%SZ`, then call the subagent tool once per model in
    the same response, so they run in parallel. Each call starts a new session
@@ -53,8 +56,9 @@ Do not add rounds at other steps. Run a round elsewhere only when a person asks.
    fails because its model is unavailable or rate limited, the configured
    `fallback` may replace it only if it differs from every other reviewer's
    model; dispatch that replacement alone and record the substitution.
-   Otherwise report the round as incomplete. Follow
-   `.opencode/pstack/model-routing.md` for any other failure.
+   Otherwise report the round as incomplete. Any other failure, such as a
+   refused dispatch, also leaves the round incomplete: report it and never
+   substitute a model.
 6. **Consolidate.** Check each finding against the files: read the cited
    lines and rerun any cited command. Reject a finding that rests on a file
    outside the read list, unless that file is one the change touches. Merge findings with the same root cause
