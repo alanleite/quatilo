@@ -180,6 +180,7 @@ jobs:
           fi
           predecessor="$(bun scripts/release-predecessor.ts "$RELEASE_TAG" "$GITHUB_SHA" previous/releases.json "${first[@]}")"
           read -r tag previous_commit <<< "$predecessor"
+          echo "Preceding version: $tag $previous_commit"
           if [[ "$tag" == "-" ]]; then
             previous_commit="-"
             workspace_commit="$GITHUB_SHA"
@@ -357,6 +358,7 @@ jobs:
           fi
           predecessor="$(bun scripts/release-predecessor.ts "$RELEASE_TAG" "$GITHUB_SHA" previous/releases.json "${first[@]}")"
           read -r tag previous_commit <<< "$predecessor"
+          echo "Preceding version: $tag $previous_commit"
           if [[ "$tag" == "-" ]]; then
             previous_commit="-"
             workspace_commit="$GITHUB_SHA"
