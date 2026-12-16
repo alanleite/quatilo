@@ -14,3 +14,8 @@
 - [x] T012 The example workspace: `reopen`, `tags: [feature]`, `pullRequest.titlePrefixes` and the skills
 - [x] T013 Fast tests and focused PostgreSQL integration tests
 - [x] T014 Product, Architecture, Build status and the contracts of specs 007, 015 and 016
+
+## Follow-ups from review
+
+- [ ] T015 [follow-up] needs decision: clean up every execution run's branch after a reopening, not only the latest run's `quatilo/<artifact>` branch, at apps/orchestrator/src/app/handle-fact.ts, raised by claude-agent/sonnet (code review, round 1); hardening beyond the spec, which names the artifact's one branch
+- [ ] T016 [follow-up] needs decision: let the execution hold consider every started execution run, not only the last one, at apps/studio/src/domain/reopen.ts, raised by claude-agent/sonnet (code review, round 1); an artifact holds one execution run at a time, as archiving already assumes

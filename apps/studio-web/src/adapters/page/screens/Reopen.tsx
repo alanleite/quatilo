@@ -110,7 +110,6 @@ export function SupersededBanner({
       <FeedbackMessage
         title="Superseded"
         text={notice.text}
-        locked
         {...(open === null
           ? {}
           : {

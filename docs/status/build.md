@@ -392,6 +392,7 @@ Risks and unproven points of the code on `main`:
 
 - Plugin subprocess startup is tested from the repository; the compiled Orchestrator's plugin worker is tested directly.
 - The current plugin host reads declared variables from the workspace's private `.env`; the vault design is not built.
+- After a reopening, the Orchestrator calls the code host inside the fact's transaction. If that transaction rolls back after GitHub closed a pull request, the next read finds it closed and records no `pull-request.closed`. GitHub also answers 404 to a branch delete when the credential cannot see the repository, which the Orchestrator reads as a branch already gone. Neither has been exercised against GitHub; the stand-in covers the calls.
 - The GitHub review wait has not yet been exercised against a protected pull request using the configured identity. The GitHub Enterprise GraphQL endpoint mapping and its permissions remain unverified.
 - A failed check run reported only through the PR's unstable aggregate waits or times out rather than triggering `onFail`; the aggregate does not name that failure. The mapping is tested on a stand-in, not against GitHub.
 - A check a repository does not require, which GitHub has not yet created when the Orchestrator looks, cannot be told from no check; a repository makes the merge wait for a check by requiring it.
