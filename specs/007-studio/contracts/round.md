@@ -26,7 +26,7 @@ It is enqueued with the attempts the round has left as its limit. The model, thi
 
 `versions` holds, for each version with at least one file, the final version of every finished step of the artifact and every earlier version of this step, named `r<flow run ordinal>-<step id>-<number>`.
 
-It also carries the considered artifact files selected when the round started, by path and hash, in a separate input version. The request gives their readable paths and names. Earlier-version lists exclude files disregarded at that time; Studio freezes those lists and the selected files for every attempt of the round. `fields.json`, HTML and SVG remain version files. The exact selection and retry rules are in [spec 065](../../065-ai-library-rounds/contracts/round-library.md).
+It also carries the considered artifact files selected when the round started, by path and hash, in a separate input version. The request gives their readable paths and names. Earlier-version lists exclude files disregarded at that time; Studio freezes those lists and the selected files for every attempt of the round. Only files written under `files/` in the output folder can enter the library; `fields.json`, every other file outside `files/`, and HTML and SVG remain version files. The exact selection and retry rules are in [spec 065](../../065-ai-library-rounds/contracts/round-library.md).
 
 ## The input
 
@@ -77,4 +77,4 @@ Changed by [spec 012](../../012-round-speed/spec.md): Studio writes no sentence.
 
 ## The result
 
-Studio reads `run.attempt-ended`. For an item that completed, it checks the result as data-model.md says, "Validation of a round's result". Every file of a valid output becomes a file of the version; `fields.json` gives its structure. Eligible generated files also enter the library considered, without changing an existing file's state. Invalid content or library limits refuse the whole attempt with a reason and use the round's existing retries, as [spec 065](../../065-ai-library-rounds/contracts/round-library.md) specifies.
+Studio reads `run.attempt-ended`. For an item that completed, it checks the result as data-model.md says, "Validation of a round's result". Every file of a valid output becomes a file of the version; `fields.json` gives its structure. Eligible files the round wrote under `files/` in its output folder also enter the library considered; every other file stays only in the version, without changing an existing file's state. Invalid content or library limits refuse the whole attempt with a reason and use the round's existing retries, as [spec 065](../../065-ai-library-rounds/contracts/round-library.md) specifies.

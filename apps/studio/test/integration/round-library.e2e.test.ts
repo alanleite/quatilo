@@ -78,7 +78,9 @@ test -n "$file"
 test "$(sha256sum "$file" | cut -d ' ' -f 1)" = "${hash}"
 test -z "$(find /run/versions -path '*/library/*/later.txt' -type f)"
 printf '%s' '${fields}' > /run/output/files/fields.json
-printf 'snapshot verified\\n' > /run/output/files/proof.txt
+mkdir -p /run/output/files/files
+mkdir -p /run/output/files/files
+printf 'snapshot verified\\n' > /run/output/files/files/proof.txt
 `,
   );
   writeFileSync(

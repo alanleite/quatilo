@@ -55,6 +55,11 @@ export function validateLibraryFile(
   };
 }
 
+export const deliveryFolder = "files/";
+
+export const isDelivery = (path: string): boolean =>
+  path.startsWith(deliveryFolder) && path.length > deliveryFolder.length;
+
 export function validateGeneratedLibraryFile(
   name: string,
   bytes: Uint8Array,

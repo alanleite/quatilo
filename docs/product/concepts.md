@@ -56,7 +56,7 @@ An id that everything about one piece of work hangs from, from an empty start th
 A short label on an artifact that says what kind of work it is, such as `hotfix` or `long-term-plan`, so a company's app can give each kind of work its own interface. Only the flows that run on the artifact apply and remove tags, exactly as their files declare; people and AI never do. The text is the tag: nothing registers tags beforehand. Every change stays in the artifact's history. See [Workspace](/product/workspace#flows).
 
 **Artifact file**\
-A file in the artifact's library, attached by a person or produced by a round as material for its work. Each file is considered or disregarded; people choose which existing files to consider, and AI uses the considered files when writing a version. The library and its history stay with the artifact. See [Artifacts](/architecture/artifacts#artifact-file-library).
+A file in the artifact's library, attached by a person or written by AI in a round for people to see, such as a market analysis. The other files AI writes, such as a spec that passes context to the next session, stay in their version and are not artifact files. Each file is considered or disregarded; people choose which existing files to consider, and AI uses the considered files when writing a version. The library and its history stay with the artifact. See [Artifacts](/architecture/artifacts#artifact-file-library).
 
 **Version**\
 A step's fields and files at one moment, each field with its component, props and, when AI fills it, its value. A version never changes.

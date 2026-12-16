@@ -159,8 +159,8 @@ test("a batch exceeding the one remaining slot rolls back even its first candida
   await runner.finish(claim, {
     files: {
       "fields.json": fields,
-      "first.txt": "batch first",
-      "second.txt": "batch second",
+      "files/first.txt": "batch first",
+      "files/second.txt": "batch second",
     },
   });
   const result = await ending(claim.id);
@@ -183,8 +183,8 @@ test("upload takes the last slot: the generated batch is refused without partial
   await runner.finish(claim, {
     files: {
       "fields.json": fields,
-      "first.txt": "new one",
-      "second.txt": "new two",
+      "files/first.txt": "new one",
+      "files/second.txt": "new two",
     },
   });
   const result = await ending(claim.id);
@@ -203,8 +203,8 @@ test("round takes the last slot once for duplicate output hashes; the later uplo
   await runner.finish(claim, {
     files: {
       "fields.json": fields,
-      "one/generated.txt": "generated winner",
-      "two/duplicate.txt": "generated winner",
+      "files/one/generated.txt": "generated winner",
+      "files/two/duplicate.txt": "generated winner",
     },
   });
   expect((await ending(claim.id))?.ending).toBe("recorded");
@@ -226,7 +226,10 @@ test("simultaneous upload and result commit exactly one last-slot admission", as
   const [human] = await Promise.all([
     upload(artifact, "human.txt", "human concurrent"),
     runner.finish(claim, {
-      files: { "fields.json": fields, "generated.txt": "generated concurrent" },
+      files: {
+        "fields.json": fields,
+        "files/generated.txt": "generated concurrent",
+      },
     }),
   ]);
   const result = await ending(claim.id);
@@ -251,4 +254,76 @@ test("simultaneous upload and result commit exactly one last-slot admission", as
     expect(saved.versions).toBe(1);
     expect(saved.files.some((file) => file.name === "human.txt")).toBe(false);
   }
+}, 30_000);
+
+test("only files/ output enters the library, once across rounds, and person files keep their state", async () => {
+  const started = await studio.call("POST", "/flow-runs", "ana", {
+    flow: "idea",
+  });
+  const artifact = started.body.artifact as string;
+  const flowRun = started.body.flowRun as string;
+  await studio.call(
+    "POST",
+    `/flow-runs/${flowRun}/steps/describe/reactions`,
+    "ana",
+    { version: 1, reaction: "approve" },
+  );
+  expect((await upload(artifact, "brief.txt", "person brief")).status).toBe(
+    201,
+  );
+  const shape = `/flow-runs/${flowRun}/steps/shape`;
+  for (const round of [1, 2, 3]) {
+    const claim = await waitFor(
+      () => runner.claim(),
+      (item) => item !== null,
+    );
+    if (claim === null) throw new Error("no round work");
+    await runner.finish(claim, {
+      files: {
+        "fields.json": fields,
+        "spec.md": `# Spec ${round}`,
+        "rollout.json": `{"round":${round}}`,
+        "files/analysis.md": "# Market analysis",
+      },
+    });
+    expect((await ending(claim.id))?.ending).toBe("recorded");
+    const open = await studio.call("GET", shape, "ana");
+    expect(
+      (open.body.consideredFiles as { name: string }[])
+        .map((f) => f.name)
+        .toSorted(),
+    ).toEqual(["analysis.md", "brief.txt"]);
+    const reacted = await studio.call("POST", `${shape}/reactions`, "ana", {
+      version: round,
+      reaction: round < 3 ? "request-revision" : "approve",
+      selectionRevision: open.body.selectionRevision,
+    });
+    expect(reacted.body).toEqual({
+      state: round < 3 ? "writing" : "finished",
+    });
+  }
+  const saved = await state(artifact, flowRun);
+  expect([...saved.files]).toEqual([
+    { name: "analysis.md", considered: true },
+    { name: "brief.txt", considered: true },
+  ]);
+  expect(saved.versions).toBe(3);
+  expect(saved.actions).toBe(2);
+  expect(saved.facts).toBe(2);
+  const [paths] = await inspect<{ paths: string[] }[]>`
+    select array_agg(distinct path order by path) as paths
+    from quatilo.version_files where flow_run = ${flowRun} and step_index = 1`;
+  expect(paths?.paths).toEqual([
+    "fields.json",
+    "files/analysis.md",
+    "rollout.json",
+    "spec.md",
+  ]);
+  const finished = await studio.call("GET", shape, "ana");
+  expect(finished.body.step).toMatchObject({ state: "finished" });
+  expect(
+    (finished.body.consideredFiles as { name: string }[])
+      .map((f) => f.name)
+      .toSorted(),
+  ).toEqual(["analysis.md", "brief.txt"]);
 }, 30_000);

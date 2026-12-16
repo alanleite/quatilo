@@ -12,7 +12,10 @@ import {
   recordAttemptStart,
   roundOfItem,
 } from "../domain/decisions.ts";
-import { validateGeneratedLibraryFile } from "../domain/library-file.ts";
+import {
+  isDelivery,
+  validateGeneratedLibraryFile,
+} from "../domain/library-file.ts";
 import type { FileRef } from "../domain/run.ts";
 import { contextOf, perform, type StudioPorts } from "./context.ts";
 import { checkRollout } from "./rollout.ts";
@@ -87,7 +90,7 @@ export async function observe<Tx>(
     problems: string[];
   } = { files: [], problems: [] };
   for (const entry of files) {
-    if (entry.path === "fields.json") continue;
+    if (!isDelivery(entry.path)) continue;
     if (missing.includes(entry.hash)) {
       generated.problems.push(`the content of ${entry.path} is not stored`);
       continue;

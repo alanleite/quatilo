@@ -16,6 +16,12 @@ The approved design is in [Artifacts](../../docs/architecture/artifacts.md) and 
 
 - Q: What happens when generated content is invalid for an accepted extension? → A: The attempt fails with a clear reason, without recording a version or admitting files; the round's existing retries may correct it.
 
+## Amendment
+
+### 2026-12-16, after the merge
+
+Decided by Alan: a file AI writes for people to see, such as a market analysis, is a delivery for people; the files a round writes to pass context between sessions, such as `spec.md` and `rollout.json`, are not artifact files. Each round wrote `spec.md` again and Studio admitted it considered, so the library and the files an approval records grew by one file per round. FR-003 now admits only the files a round writes under `files/` in its output folder, as [Artifacts](../../docs/architecture/artifacts.md#artifact-file-library) describes; every other output file stays only in its version, and the rest of this spec applies to deliveries as it did to every generated file. Files people attach do not change. History is not edited: artifacts keep the files earlier rounds added, with their state, and the rule applies to rounds recorded from this change on. The rollout check keeps reading `spec.md` and `rollout.json` from the version, never from the library. Built in branch `111-delivery-files`.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Use considered references in a round (Priority: P1)
@@ -60,7 +66,7 @@ Files produced by a successful round are available as references in the artifact
 
 - **FR-001**: Studio MUST capture the considered files at round creation and deliver their exact contents to each attempt, identified internally by hash.
 - **FR-002**: Each resulting version MUST retain the snapshot that its round read, independently of later library changes; public responses MUST NOT expose hashes.
-- **FR-003**: Successful round output files in accepted library types MUST enter the library considered while remaining version files; identical existing content retains its first name and state.
+- **FR-003** (amended 2026-12-16, see [Amendment](#amendment)): Successful round output files written under `files/` in the round's output folder, in accepted library types, MUST enter the library considered while remaining version files; identical existing content retains its first name and state. Every other output file remains only a version file.
 - **FR-004**: `fields.json` MUST NOT enter the library; HTML and SVG remain version files.
 - **FR-005**: The existing 10 MB per file, 20 considered files and 100 MB retained per artifact limits MUST apply to generated files. A result exceeding a limit MUST be refused clearly and atomically, consuming an attempt.
 - **FR-006**: A successful result MUST record its version, library changes, history and relevant events atomically; generated-file history identifies the round and version rather than attributing it to a person. Replay and failures MUST NOT duplicate them.

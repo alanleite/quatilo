@@ -48,7 +48,7 @@ manages the lifecycle and rolls back when needed.
 
 - Loads and runs the flows each company defines in the workspace: steps, their fields, the skills that write versions, and the roles and number of people that approve each step.
 - Owns every artifact, the id everything about one piece of work hangs from, with every version its flows write, such as specs and plans. Only the platform writes them: AI writes versions, people fill inputs, comment and react. A comment never creates a version; AI writes one when people request a revision.
-- Keeps each artifact's file library: files people attach and files rounds produce, with their history and which ones are considered, so AI uses the considered files and every approval records them.
+- Keeps each artifact's file library: files people attach and files rounds write for people, with their history and which ones are considered, so AI uses the considered files and every approval records them.
 - Validates every field against its catalog entry, whatever the component, so a company adds components, such as a mockup of HTML pages, without a change to Studio, and keeps comments pinned to a place in what a field shows.
 - Records each new version an AI session writes, after checking that it comes from the current attempt. The Runner only uploads the content.
 - Makes sure every spec carries deterministic metrics to judge, launch and roll back the change.

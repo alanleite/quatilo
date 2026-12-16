@@ -21,6 +21,8 @@ After this text comes the round's request, one JSON object that holds everything
 
 Write `fields.json` in `output` with one write call, then each other file your skill names with one write call, then reply with the single word done.
 
+A file for people to read, such as a market analysis, goes under `files/` in `output`, such as `files/market-analysis.md`: it joins the artifact's files, which people see and consider. Every other file you write, such as `spec.md`, passes context to later rounds and stays only in this version.
+
 `fields.json` is `{"fields": [...]}`: every field of `fields` whose `declared` is true, in its order, then each field you add.
 
 - Copy the `name`, `component`, `props` and `required` of each declared field exactly as given, and leave out `declared`. A declared input may become read-only when its submitted answers have been consolidated.

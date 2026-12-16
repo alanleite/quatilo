@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  isDelivery,
   validateGeneratedLibraryFile,
   validateLibraryFile,
 } from "../../src/domain/library-file.ts";
@@ -145,4 +146,19 @@ test("accepts each supported content type and refuses invalid JSON and UTF-8", (
   expect(
     validateLibraryFile("limit.txt", new Uint8Array(10_000_000)).kind,
   ).toBe("valid");
+});
+
+test("only output under files/ is a delivery for people", () => {
+  for (const path of ["files/analysis.md", "files/nested/chart.png"])
+    expect(isDelivery(path)).toBe(true);
+  for (const path of [
+    "spec.md",
+    "rollout.json",
+    "fields.json",
+    "files",
+    "files/",
+    "notes/files/a.md",
+    "Files/a.md",
+  ])
+    expect(isDelivery(path)).toBe(false);
 });
