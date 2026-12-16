@@ -56,7 +56,7 @@ test("the required check runs even after failures and requires both suites", () 
   );
 });
 
-type Step = Readonly<Record<string, unknown>> & { run?: string };
+type Step = Readonly<Record<string, unknown>> & { run?: string; uses?: string };
 type Job = {
   needs?: string | string[];
   if?: string;
@@ -74,29 +74,31 @@ const releaseWorkflow = () =>
 
 test("a failed installed upgrade proof blocks release publication", () => {
   const { prove, publish } = releaseWorkflow().jobs;
-  const proof = prove.steps.findIndex((step) =>
-    String(step.run).includes("release-upgrade-proof.ts"),
-  );
-  expect(proof).toBeGreaterThanOrEqual(0);
+  const index = (name: string) =>
+    prove.steps.findIndex((step) =>
+      String(step.run ?? step.uses).includes(name),
+    );
+  const proof = index("release-upgrade-proof.ts");
+  expect(index("attest-build-provenance")).toBeGreaterThanOrEqual(0);
+  expect(proof).toBeGreaterThan(index("attest-build-provenance"));
   expect([prove.needs].flat()).toContain("build");
   expect([publish.needs].flat()).toEqual(["identify", "build", "prove"]);
   expect(String(prove.steps[proof].run)).toContain("set -euo pipefail");
   expect(String(prove.steps[proof].run)).not.toMatch(/\|\|\s*true|set\s+\+e/);
-  for (const step of [prove, prove.steps[proof]]) {
+  expect(prove.if).toBe("needs.identify.outputs.mode != 'rehearsal'");
+  for (const step of [prove, prove.steps[proof], publish])
     expect(step).not.toHaveProperty("continue-on-error");
-    expect(step).not.toHaveProperty("if");
-  }
+  expect(prove.steps[proof]).not.toHaveProperty("if");
   expect(
     publish.steps.some((step) =>
       String(step.run).includes('scripts/release-publish.ts "$'),
     ),
   ).toBe(true);
-  expect(publish).not.toHaveProperty("continue-on-error");
 });
 
-test("only a version tag publishes; main and a rehearsal prove without writing", () => {
+test("only a version tag publishes; main proves with provenance and a rehearsal writes nothing", () => {
   const release = releaseWorkflow();
-  const { identify, build, prove, publish } = release.jobs;
+  const { identify, build, prove, publish, rehearse } = release.jobs;
   expect(release.on.push.branches).toEqual(["main"]);
   expect(release.on.push.tags).toEqual(["v*"]);
   expect(release.on.push["paths-ignore"]).toEqual(["docs/**", "*.md"]);
@@ -108,21 +110,25 @@ test("only a version tag publishes; main and a rehearsal prove without writing",
   );
   expect([build.needs].flat()).toContain("identify");
   expect(publish.if).toBe("needs.identify.outputs.mode == 'stable'");
-  for (const job of [identify, prove]) {
+  expect(publish.permissions).toEqual({ contents: "write" });
+  expect(prove.permissions).toEqual({
+    contents: "read",
+    "id-token": "write",
+    attestations: "write",
+  });
+  for (const job of [identify, rehearse])
     expect(job.permissions).toEqual({ contents: "read" });
-    expect(JSON.stringify(job)).not.toContain("attest-build-provenance");
-  }
-  const rehearsal = prove.steps.filter((step) =>
-    String(step.run).includes("scripts/release-publish.ts"),
-  );
-  expect(rehearsal).toHaveLength(1);
-  expect(rehearsal[0].if).toBe("needs.identify.outputs.mode == 'rehearsal'");
-  expect(String(rehearsal[0].run)).toContain("release-publish.ts --rehearsal");
+  expect(rehearse.if).toBe("needs.identify.outputs.mode == 'rehearsal'");
+  const rehearsal = rehearse.steps.map((step) => step.run ?? "").join("\n");
+  expect(rehearsal).toContain("release-publish.ts --rehearsal");
+  expect(rehearsal).not.toContain("release-upgrade-proof.ts");
+  expect(JSON.stringify(rehearse)).not.toContain("attest-build-provenance");
+  for (const job of [identify, build, prove])
+    expect(JSON.stringify(job)).not.toContain("release-publish.ts");
   const steps = publish.steps.map((step) => step.run ?? "").join("\n");
   expect(steps).toContain("scripts/release-notes.ts");
   expect(steps).not.toContain("--rehearsal");
   expect(steps).not.toContain("refs/heads/main");
-  expect(steps).not.toContain("release-$GITHUB_SHA");
 });
 
 test("every workflow pins each action to a commit and names its version", () => {

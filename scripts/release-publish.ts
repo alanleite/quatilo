@@ -500,7 +500,11 @@ export function rehearsalPublisher(
       );
       return true;
     },
-    hasPublishedAsset: real.hasPublishedAsset,
+    async hasPublishedAsset(tag, asset) {
+      if (await real.hasPublishedAsset(tag, asset)) return true;
+      log(`would publish ${asset} in ${tag} first`);
+      return true;
+    },
   };
 }
 

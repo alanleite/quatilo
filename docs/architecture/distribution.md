@@ -653,7 +653,7 @@ release before extracting its `quatilo` as in
 A CLI that predates versions reads only `release-<commit>` releases that are
 not pre-releases, so it sees no newer release and cannot read a versioned
 index. A CLI that offers `--channel` and follows `test` looks only for
-`release-<commit>` builds, which are not published; run its
+`release-<commit>` builds, and Quatilo publishes none; run its
 `upgrade --data "$DATA" --channel stable` once. A CLI that predates
 three-platform release indexes cannot read an index with Linux arm64. Upgrade such an installation once with
 the CLI of the target release: download that release, verify it as described

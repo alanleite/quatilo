@@ -489,6 +489,20 @@ test("a rehearsal reads GitHub, logs every write and makes none", async () => {
     5,
   );
   expect(lines.at(-1)).toBe("would publish v0.1.0 and mark it Latest");
+  const unpublished = await fixture("v0.1.0");
+  unpublished.sources.published = false;
+  const first: string[] = [];
+  expect(
+    await publishRelease(
+      rehearsalPublisher(unpublished.publisher, (line) => first.push(line)),
+      unpublished.verify,
+      unpublished.input,
+    ),
+  ).toEqual({ kind: "published" });
+  expect(first[0]).toBe(
+    `would publish ${runtimeSourcesAsset} in ${runtimeSourcesTag} first`,
+  );
+  expect(unpublished.calls).toEqual([]);
 });
 
 test("the GitHub adapter peels an annotated version tag to its commit", async () => {

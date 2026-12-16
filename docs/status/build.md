@@ -86,13 +86,11 @@ Fast tests cover the tag checks, the notes read from an annotated tag, the
 version and changelog the skill's script proposes, the rehearsal publisher,
 downgrades and the predecessor of each candidate. The `v0.1.0` tag published
 through the stable path of the workflow with provenance on its tag ref; with no
-earlier release in the public repository, its proof was a fresh install.
-The `release-<commit>` pre-releases that merges published before tag-only
-releases remain on GitHub. A dispatched rehearsal of the tag
-path ran on the branch that introduced it; no tag has yet been published
-through the annotated-tag path. Installations whose CLI predates versions
-upgrade once with the target release's CLI, and a CLI that follows the test
-channel switches once with `upgrade --channel stable`.
+earlier release in the public repository, its proof was a fresh install. A
+dispatched rehearsal of the tag path ran on the branch that introduced it; no
+tag has yet been published through the annotated-tag path. Installations whose
+CLI predates versions upgrade once with the target release's CLI, and a CLI
+that follows the test channel switches once with `upgrade --channel stable`.
 
 [Spec 097](https://github.com/alanleite/quatilo/blob/main/specs/097-studio-web-optional/spec.md)
 lets an installation run without the Studio web app: `install --no-studio-web`,
