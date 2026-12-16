@@ -55,7 +55,8 @@ test("the CLI exports byte-identical files twice and the check passes", () => {
   );
   expect(Object.keys(first)).toContain("launch.admission-requested.v1.json");
   expect(Object.keys(first)).toContain("launch.comparison-recorded.v1.json");
-  expect(Object.keys(first)).toHaveLength(62);
+  expect(Object.keys(first)).toContain("artifact.tags-changed.v1.json");
+  expect(Object.keys(first)).toHaveLength(63);
   expect(run("--dir", dir).exitCode).toBe(0);
   expect(readAll(dir)).toEqual(first);
   expect(run("--check", "--dir", dir)).toMatchObject({ exitCode: 0 });
