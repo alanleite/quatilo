@@ -42,7 +42,7 @@
     "@quatilo/release-schema": "workspace:*"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@types/bun": "1.4.5",
