@@ -82,7 +82,7 @@ manages the lifecycle and rolls back when needed.
 
 - Runs AI agent sessions for Studio and the Orchestrator.
 - Does not require a single AI provider. [Releases](/status/releases) says which providers each release supports.
-- Isolates each session: only the access, credentials and network it declared, with the workspace read-only. The session uses no Git and holds no Git credential: the Runner prepares the repositories before the session and commits, pushes and opens the pull requests after it, so the agent never sees the token.
+- Isolates each session: only the access and credentials it declared, with the workspace read-only; its network stays open, as [Guarantees](/product/guarantees) describes. The session uses no Git and holds no Git credential: the Runner prepares the repositories before the session and commits, pushes and opens the pull requests after it, so the agent never sees the token.
 - Prepares each run from scratch and cleans it up afterwards: the artifacts at the exact version, every declared repository on the artifact's branch, and the workspace. Code passes from one step to the next only through Git.
 - Tracks each session from start to result. An interrupted attempt may restart from scratch; the requested work stays tracked until it succeeds or a failure is reported, and an accepted result is published at most once.
 - Returns the result and the evidence of what the agent did: it uploads the content of new artifact files, and pushes the commits to the artifact's branch. Studio records the artifact version, and the Orchestrator decides what comes next. It does not judge quality or approve anything.

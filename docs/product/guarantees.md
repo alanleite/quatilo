@@ -40,7 +40,7 @@ Calling a person means recording a pending request with its reason, visible in S
 Data migrations, messages sent or payments cannot be rolled back. They are listed before launch, with who acts if something goes wrong.
 
 **Sessions are isolated**\
-Every agent session gets only the access, credentials and network it declared. Sessions read the workspace and never change it. A session uses no Git and does not receive the Runner's Git credential: the Runner prepares the repositories before the session and commits and pushes after it.
+Every agent session gets only the access and credentials it declared. Sessions read the workspace and never change it. Their network is open, so they can reach the internet, the local network and remote MCP servers; a company that wants to restrict it does so in its own infrastructure. A session uses no Git and does not receive the Runner's Git credential: the Runner prepares the repositories before the session and commits and pushes after it.
 
 **Session credentials are explicit**\
 The workspace declares the names, not the values, of the variables an agent session receives. Quatilo provides only the vault values declared for that step and records their delivery without recording the values. A session can read and disclose any value it receives; a company limits the impact by granting only the access the step needs. See [Workspace](/product/workspace#variables-and-secrets).

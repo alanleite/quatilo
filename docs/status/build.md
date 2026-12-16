@@ -234,7 +234,7 @@ What the code on `main` does differently from the design pages:
 **Known gaps and risks**\
 Risks and unproven points of the code on `main`:
 
-- No network isolation: the container has open access to the network. The main session and every subagent can reach any address and read the credentials folder: nothing stops them from reaching PostgreSQL, the machine's other services or other machines on the local network, or from sending the credentials out.
+- The session's network is open by design, as [Runner](/architecture/runner#rules-it-keeps) describes: the main session and every subagent can reach any address and read the credentials folder, so nothing in Quatilo stops them from reaching PostgreSQL, the machine's other services or other machines on the local network, or from sending the credentials out. A company that needs a restriction sets it in its own infrastructure.
 - Workspace files must remain unchanged while the Runner copies them: an environment file or alias added concurrently after its initial scan is not protected by that scan.
 - A skill or configuration that is a symbolic link is omitted from the session's workspace copy and may make the skill unavailable there.
 - OpenCode 2.4.5 still answers its V1 routes, such as `/session`, without the per-run password that protects its V2 routes, so another process on the machine could drive a session through them (follow-up T067 of spec 004).
@@ -262,7 +262,7 @@ The Pilot proof exercises the code-session path and records its limits; sandbox 
 What each release brings, as [Releases](/status/releases) lists for a company:
 
 - Pilot: sessions that change code and open pull requests, built by spec 015; the automated tests use local stand-ins.
-- Foundation: network isolation and the egress allowlist; the Runners' sign of life, and Runners in parallel on more than one machine.
+- Foundation: the Runners' sign of life, and Runners in parallel on more than one machine.
 - Not placed in a release: S3-compatible storage for large files; a local cache of content and reused folders, as [Releases](/status/releases#later) lists.
 
 ## Studio
