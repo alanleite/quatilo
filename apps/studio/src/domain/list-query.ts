@@ -1,8 +1,9 @@
+import { isTag } from "@quatilo/contracts";
 import { safeNamePattern } from "./catalog.ts";
 import {
-  parseCursor,
   type ListFilters,
   type ListPosition,
+  parseCursor,
 } from "./list-cursor.ts";
 
 export type ListQuery = Readonly<{
@@ -21,6 +22,8 @@ export function parseListQuery(
     "needsMe",
     "executionStopped",
     "updatedSince",
+    "tag",
+    "finishedFlow",
     "limit",
     "cursor",
   ];
@@ -40,6 +43,14 @@ export function parseListQuery(
     (flow !== null && (flow.length > 48 || !safeNamePattern.test(flow))) ||
     (step !== null &&
       (flow === null || step.length > 48 || !safeNamePattern.test(step)))
+  )
+    return null;
+  const tag = get("tag");
+  if (tag !== null && !isTag(tag)) return null;
+  const finishedFlow = get("finishedFlow");
+  if (
+    finishedFlow !== null &&
+    (finishedFlow.length > 48 || !safeNamePattern.test(finishedFlow))
   )
     return null;
   const needsMe = get("needsMe") ?? "false";
@@ -67,6 +78,8 @@ export function parseListQuery(
     needsMe: needsMe === "true",
     executionStopped: executionStopped === "true",
     updatedSince,
+    tag,
+    finishedFlow,
   };
   const cursor = get("cursor");
   const position = cursor === null ? null : parseCursor(cursor, filters);

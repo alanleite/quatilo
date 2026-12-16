@@ -38,8 +38,8 @@ import { counts, progress, type ReactionKind } from "./rule.ts";
 import {
   type Artifact,
   applyChanges,
-  combine,
   type CommentAnchor,
+  combine,
   type Decided,
   type FileRef,
   type FlowRun,
@@ -52,6 +52,7 @@ import {
   type Version,
   versionOf,
 } from "./run.ts";
+import { retag } from "./tags.ts";
 import type { StudioOptions } from "./workspace.ts";
 
 /** A round's attempts in all, across its work items. */
@@ -469,10 +470,17 @@ function finishStep(
     ],
     work: [],
   };
+  const tagged = (a: Artifact) =>
+    retag(a, runId, stepIndex, {
+      id: ctx.take,
+      time: ctx.now,
+      actor: studioActor,
+    });
   const next = stepIndex + 1;
   if (next < run.flow.steps.length)
     return inOrder(artifact, [
       () => finished,
+      tagged,
       () => ({
         changes: [
           {
@@ -488,20 +496,24 @@ function finishStep(
       }),
       (a) => startStep(a, runId, next, actor, ctx),
     ]);
-  return combine(finished, {
-    changes: [
-      {
-        kind: "set-flow-run",
-        id: run.id,
-        state: "finished",
-        currentStep: stepIndex,
-        finishedAt: ctx.now,
-      },
-      { kind: "set-artifact-run", artifact: artifact.id, flowRun: null },
-    ],
-    facts: [flowRunFinished({ id: ctx.take(), time: ctx.now, actor, run })],
-    work: [],
-  });
+  return inOrder(artifact, [
+    () => finished,
+    tagged,
+    () => ({
+      changes: [
+        {
+          kind: "set-flow-run",
+          id: run.id,
+          state: "finished",
+          currentStep: stepIndex,
+          finishedAt: ctx.now,
+        },
+        { kind: "set-artifact-run", artifact: artifact.id, flowRun: null },
+      ],
+      facts: [flowRunFinished({ id: ctx.take(), time: ctx.now, actor, run })],
+      work: [],
+    }),
+  ]);
 }
 
 const withTaker = (ctx: Context): Ctx => ({ ...ctx, take: idTaker(ctx.ids) });
@@ -541,6 +553,7 @@ export function startFlowRun(
       createdAt: "",
       title: null,
       titleEditedByPerson: false,
+      tags: [],
       archivedAt: null,
       archivedBy: null,
       library: { files: [], revision: 0 },
@@ -581,6 +594,12 @@ export function startFlowRun(
       ],
       work: [],
     }),
+    (a) =>
+      retag(a, runId, null, {
+        id: ctx.take,
+        time: ctx.now,
+        actor: studioActor,
+      }),
     (a) => startStep(a, runId, 0, actor, ctx),
   ]);
   return { ...decided, artifact: base.id, flowRun: runId };

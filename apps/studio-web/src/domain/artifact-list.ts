@@ -185,6 +185,7 @@ export type SummaryRow = Readonly<{
   /** The running flow run's current step, which Open step opens. */
   open: Readonly<{ flowRun: string; step: string }> | null;
   archived: Readonly<{ by: string | null; at: string | null }> | null;
+  tags: readonly string[];
 }>;
 
 export function summaryRow(summary: ArtifactSummary, name: string): SummaryRow {
@@ -213,6 +214,7 @@ export function summaryRow(summary: ArtifactSummary, name: string): SummaryRow {
     archived: summary.archived
       ? { by: summary.archivedBy, at: summary.archivedAt }
       : null,
+    tags: summary.tags ?? [],
   };
 }
 

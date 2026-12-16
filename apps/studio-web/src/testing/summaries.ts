@@ -20,6 +20,7 @@ export function asSummary(
     archived: artifact.archived ?? false,
     archivedAt: artifact.archivedAt ?? null,
     archivedBy: artifact.archivedBy ?? null,
+    ...(artifact.tags === undefined ? {} : { tags: artifact.tags }),
     flowRun:
       run === null
         ? null

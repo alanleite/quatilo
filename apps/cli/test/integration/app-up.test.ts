@@ -403,6 +403,7 @@ test("quatilo up starts both components with App settings outside their sessions
         { name: "004-managed-launches" },
         { name: "fact-log-001-launch-decision" },
         { name: "dashboard-001-reader" },
+        { name: "005-studio-artifact-tags" },
         { name: "005-synthetic" },
       ]);
       expect([

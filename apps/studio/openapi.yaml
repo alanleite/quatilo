@@ -157,7 +157,7 @@ paths:
         A bounded page of artifact summaries, newest first, then by ID. Only a
         null `nextCursor` means the end; a page may hold fewer than `limit`
         artifacts, even none, and still give a cursor. Filters combine. An
-        unknown flow or step gives an empty list. A repeated, malformed or
+        unknown flow, step or tag gives an empty list. A repeated, malformed or
         mismatched parameter or cursor answers 400. A list can change between
         pages: a client may see an artifact twice or miss one, and reads again
         when it needs a current view.
@@ -173,6 +173,18 @@ paths:
           in: query
           description: That flow run's current step; only with `flow`.
           schema: { type: string }
+        - name: finishedFlow
+          in: query
+          description: >-
+            Only artifacts where a run of this flow finished, whatever flow
+            runs now.
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: >-
+            Only artifacts that carry this tag. A text that is not a tag in its
+            normal form answers 400.
+          schema: { $ref: "#/components/schemas/Tag" }
         - name: needsMe
           in: query
           description: >-
@@ -1019,6 +1031,18 @@ components:
     StepState:
       type: string
       enum: [waiting, writing, open, failed, finished]
+    Tag:
+      type: string
+      description: >-
+        A tag in its normal form: lowercase letters, digits, `-` and `:`,
+        starting with a letter or a digit, at most 32 characters, such as
+        `hotfix` or `long-term-plan`. Only the flows of an artifact's flow runs
+        apply and remove tags.
+      pattern: "^[a-z0-9][a-z0-9:-]{0,31}$"
+    Tags:
+      type: array
+      description: The artifact's tags, sorted, each once.
+      items: { $ref: "#/components/schemas/Tag" }
     FlowRef:
       type: object
       required: [id, name, version]
@@ -1102,6 +1126,17 @@ components:
               type: array
               items: { type: string }
         rule: { $ref: "#/components/schemas/Rule" }
+        tags:
+          type: object
+          description: The tags the step applies to the artifact and removes from it when it finishes.
+          required: [apply, remove]
+          properties:
+            apply:
+              type: array
+              items: { $ref: "#/components/schemas/Tag" }
+            remove:
+              type: array
+              items: { $ref: "#/components/schemas/Tag" }
     Skills:
       type: object
       properties:
@@ -1133,6 +1168,10 @@ components:
           properties:
             step: { type: string }
             field: { type: string }
+        tags:
+          type: array
+          description: The tags the flow applies to the artifact when a run of it starts.
+          items: { $ref: "#/components/schemas/Tag" }
         steps:
           type: array
           items: { $ref: "#/components/schemas/StepDeclaration" }
@@ -1190,10 +1229,11 @@ components:
         finished: { type: boolean }
     Artifact:
       type: object
-      required: [id, title, createdBy, createdAt, archived, archivedAt, archivedBy, flows, flowRuns]
+      required: [id, title, tags, createdBy, createdAt, archived, archivedAt, archivedBy, flows, flowRuns]
       properties:
         id: { type: string, format: uuid }
         title: { type: [string, "null"] }
+        tags: { $ref: "#/components/schemas/Tags" }
         createdBy: { $ref: "#/components/schemas/Username" }
         createdAt: { $ref: "#/components/schemas/Time" }
         archived: { type: boolean }
@@ -1211,10 +1251,11 @@ components:
     ArtifactDetail:
       type: object
       description: An artifact as reading one gives it; `launches` only when it has any.
-      required: [id, title, createdBy, createdAt, archived, archivedAt, archivedBy, flows, flowRuns, startable, executionRuns]
+      required: [id, title, tags, createdBy, createdAt, archived, archivedAt, archivedBy, flows, flowRuns, startable, executionRuns]
       properties:
         id: { type: string, format: uuid }
         title: { type: [string, "null"] }
+        tags: { $ref: "#/components/schemas/Tags" }
         createdBy: { $ref: "#/components/schemas/Username" }
         createdAt: { $ref: "#/components/schemas/Time" }
         archived: { type: boolean }
@@ -1402,10 +1443,11 @@ components:
         canDecide: { type: boolean }
     ArtifactSummary:
       type: object
-      required: [id, title, createdBy, createdAt, updatedAt, archived, archivedAt, archivedBy, flowRun]
+      required: [id, title, tags, createdBy, createdAt, updatedAt, archived, archivedAt, archivedBy, flowRun, finishedFlowRuns]
       properties:
         id: { type: string, format: uuid }
         title: { type: [string, "null"] }
+        tags: { $ref: "#/components/schemas/Tags" }
         createdBy: { $ref: "#/components/schemas/Username" }
         createdAt: { $ref: "#/components/schemas/Time" }
         updatedAt: { $ref: "#/components/schemas/Time" }
@@ -1436,7 +1478,11 @@ components:
               execution: { type: string }
               reason: { type: string }
         flowRun:
-          description: The current or latest flow run.
+          description: >-
+            The current or latest flow run. An artifact has at most one flow
+            run going, always its latest, so this is the active flow run when
+            its `state` is `running`; otherwise it is the latest finished one,
+            also listed in `finishedFlowRuns`.
           oneOf:
             - type: "null"
             - type: object
@@ -1449,6 +1495,19 @@ components:
                   oneOf:
                     - type: "null"
                     - $ref: "#/components/schemas/StepSummary"
+        finishedFlowRuns:
+          type: array
+          description: >-
+            The flow runs that finished on the artifact, in the order they
+            finished; a flow runs once on an artifact, so each names a
+            different flow.
+          items:
+            type: object
+            required: [id, flow, finishedAt]
+            properties:
+              id: { type: string, format: uuid }
+              flow: { $ref: "#/components/schemas/FlowRef" }
+              finishedAt: { $ref: "#/components/schemas/Time" }
     ArtifactPage:
       type: object
       required: [artifacts, nextCursor]

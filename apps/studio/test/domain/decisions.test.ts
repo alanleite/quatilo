@@ -41,6 +41,7 @@ describe("recording a result", () => {
       createdAt: "",
       title: null,
       titleEditedByPerson: false,
+      tags: [],
       archivedAt: null,
       archivedBy: null,
       library: { files: [], revision: 0 },

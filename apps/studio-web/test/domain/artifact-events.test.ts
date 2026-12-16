@@ -535,3 +535,26 @@ test("archiving and unarchiving read as who did it (specs/037-artifact-archive)"
     }),
   ).toBe("bea: brought the artifact back from the archive");
 });
+
+test("a tag change names what the flow added and removed (specs/109-artifact-tags)", () => {
+  const event = {
+    position: "4",
+    type: "artifact.tags-changed",
+    time: "2026-12-15T10:00:00Z",
+    artifact: "a",
+    flowRun: "run",
+    flow: "plan",
+    added: ["draft", "long-term-plan"],
+    removed: [],
+    tags: ["draft", "long-term-plan"],
+  } as const;
+  expect(describeArtifactEvent(event)).toBe("tags +draft +long-term-plan");
+  expect(
+    describeArtifactEvent({
+      ...event,
+      step: "spec",
+      added: ["approved"],
+      removed: ["draft"],
+    }),
+  ).toBe("spec: tags +approved −draft");
+});

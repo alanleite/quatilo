@@ -4,9 +4,9 @@
 // to store, the facts to write and the work to enqueue.
 import type { Ran } from "@quatilo/contracts";
 import type { Json } from "./catalog.ts";
-import type { JsonObject } from "./json.ts";
 import type { Field } from "./fields.ts";
 import type { Flow } from "./flow.ts";
+import type { JsonObject } from "./json.ts";
 import type { ArtifactFile, Library, LibraryAction } from "./library.ts";
 import type { ReactionKind } from "./rule.ts";
 
@@ -130,6 +130,8 @@ export type Artifact = Readonly<{
   createdAt: string;
   title: string | null;
   titleEditedByPerson: boolean;
+  /** The artifact's tags, sorted; only its flow runs' flows change them. */
+  tags: readonly string[];
   currentFlowRun: string | null;
   /** When a person archived the artifact, null while it is active. */
   archivedAt: string | null;
@@ -153,6 +155,11 @@ export type Change =
       artifact: string;
       title: string;
       human: boolean;
+    }>
+  | Readonly<{
+      kind: "set-artifact-tags";
+      artifact: string;
+      tags: readonly string[];
     }>
   | Readonly<{
       kind: "put-library-file";
@@ -279,6 +286,7 @@ function applyOne(artifact: Artifact, change: Change): Artifact {
         createdAt: change.createdAt,
         title: null,
         titleEditedByPerson: false,
+        tags: [],
         currentFlowRun: null,
         archivedAt: null,
         archivedBy: null,
@@ -297,6 +305,8 @@ function applyOne(artifact: Artifact, change: Change): Artifact {
         title: change.title,
         titleEditedByPerson: change.human,
       };
+    case "set-artifact-tags":
+      return { ...artifact, tags: change.tags };
     case "set-artifact-run":
       return { ...artifact, currentFlowRun: change.flowRun };
     case "insert-flow-run":

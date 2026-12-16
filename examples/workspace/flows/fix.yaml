@@ -1,8 +1,10 @@
 # The fast lane for a bug: no bet, but still a metric. A person describes
-# the bug, AI plans the fix, an engineer approves it.
+# the bug, AI plans the fix, an engineer approves it. Every artifact it runs
+# on carries the tag hotfix, so an app can tell a fix from long-term work.
 version: 1
 id: fix
 name: Fix
+tags: [hotfix]
 steps:
   - id: describe
     name: Describe the bug

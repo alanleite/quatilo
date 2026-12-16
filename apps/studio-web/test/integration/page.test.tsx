@@ -30,12 +30,12 @@ import {
   StepView,
 } from "../../src/adapters/page/screens/Step.tsx";
 import { VersionView } from "../../src/adapters/page/screens/Version.tsx";
-import { type Studio, StudioContext } from "../../src/adapters/page/studio.tsx";
 import {
   loadVersionFiles,
   VersionFiles as RolloutFiles,
   visibleVersionFiles,
 } from "../../src/adapters/page/screens/VersionFiles.tsx";
+import { type Studio, StudioContext } from "../../src/adapters/page/studio.tsx";
 import { isApiRefusal, type Json, type Step } from "../../src/domain/api.ts";
 import { allActive } from "../../src/domain/artifact-list.ts";
 import { latestRerun } from "../../src/domain/cycle.ts";
@@ -985,6 +985,29 @@ test("the artifacts list, starting a flow, and the flows Studio refused", () => 
   expect(t).toContain("Change starts only on an artifact where Idea finished");
   expect(t).toContain("broken.yaml : steps: required");
   expect(t).not.toContain("Load more");
+});
+
+test("the list and the artifact show the artifact's tags, and nothing without them (specs/109-artifact-tags)", () => {
+  const tagged = { ...ideaArtifact, tags: ["hotfix", "team:payments"] };
+  const row = listView(listOf([tagged, finishedIdeaArtifact]));
+  expect(row).toMatch(
+    /<p class="app-tags"><span class="cz-tag cz-tag--blue">hotfix<\/span><span class="cz-tag cz-tag--blue">team:payments<\/span><\/p>/,
+  );
+  expect(row.match(/cz-tag--blue/g)).toHaveLength(2);
+  const view = (artifact: typeof ideaArtifact) =>
+    html(
+      <ArtifactView
+        artifact={artifact}
+        flows={flows}
+        busy={false}
+        error={null}
+        onStart={noop}
+        go={noop}
+      />,
+    );
+  expect(text(view(tagged))).toContain("Tags: hotfix team:payments");
+  expect(text(view(ideaArtifact))).not.toContain("Tags:");
+  expect(view(ideaArtifact)).not.toContain("cz-tag--blue");
 });
 
 test("the list's filters: archive state, flow, its steps, changed since and needs me", () => {

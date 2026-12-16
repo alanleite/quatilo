@@ -33,6 +33,7 @@ export function artifactView(artifact: Artifact) {
   return {
     id: artifact.id,
     title: artifact.title,
+    tags: [...artifact.tags],
     createdBy: artifact.createdBy,
     createdAt: artifact.createdAt,
     archived: artifact.archivedAt !== null,

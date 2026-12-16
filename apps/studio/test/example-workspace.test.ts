@@ -173,6 +173,35 @@ test("the bet cycle and standalone examples load with their prerequisites", () =
     ["idea", []],
     ["learning", ["change"]],
   ]);
+  expect(flows.map((f) => [f.id, f.tags ?? []])).toEqual([
+    ["bet", []],
+    ["change", []],
+    ["feedback", []],
+    ["fix", ["hotfix"]],
+    ["idea", []],
+    ["learning", []],
+  ]);
+});
+
+test("a fix carries the tag hotfix from the start of its run", async () => {
+  const s = studio();
+  s.workspace.files.catalog = { parsed: yaml("catalog.yaml") };
+  s.workspace.files.flows = [
+    { file: "fix.yaml", content: { parsed: yaml("flows/fix.yaml") } },
+  ];
+  await s.signIn("ana");
+  const started = await s.call("POST", "/flow-runs", "ana", { flow: "fix" });
+  expect(started.status).toBe(201);
+  expect(
+    (await s.call("GET", `/artifacts/${started.body.artifact}`, "ana")).body
+      .tags,
+  ).toEqual(["hotfix"]);
+  expect(
+    (
+      (await s.call("GET", "/v1/artifacts?tag=hotfix", "ana")).body
+        .artifacts as { id: string }[]
+    ).map((a) => a.id),
+  ).toEqual([started.body.artifact as string]);
 });
 
 test("the example form approves a saved required input without scheduling a skill", async () => {

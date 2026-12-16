@@ -491,10 +491,13 @@ test("upgrading a database an earlier version prepared creates the dashboard's u
   await sql.unsafe(
     "drop role quatilo_dashboard, quatilo_studio, quatilo_components, quatilo_owner",
   );
-  const earlier = migrations.filter(
-    (migration) => migration.name !== "dashboard-001-reader",
+  const earlier = migrations.slice(
+    0,
+    migrations.findIndex(
+      (migration) => migration.name === "dashboard-001-reader",
+    ),
   );
-  expect(earlier).toHaveLength(migrations.length - 1);
+  expect(earlier.length).toBeGreaterThan(0);
   await prepareDatabase(sql, undefined, undefined, {
     coordinated: true,
     migrations: earlier,
@@ -523,6 +526,9 @@ test("upgrading a database an earlier version prepared creates the dashboard's u
     (
       await sql`select name from quatilo.schema_history order by position desc limit 1`
     )[0]?.name,
-  ).toBe("dashboard-001-reader");
+  ).toBe(migrations.at(-1)?.name);
+  expect([
+    ...(await sql`select name from quatilo.schema_history where name = 'dashboard-001-reader'`),
+  ]).toHaveLength(1);
   await recreateDatabase(sql, undefined, undefined, { baselineOnly: true });
 });

@@ -166,6 +166,11 @@ test("a row names the summary, where its latest flow stands and what opens", () 
     null,
   ]);
   expect(summaryRow(summary("a"), "A").status).toBe("No flow run");
+  expect(summaryRow(summary("a"), "A").tags).toEqual([]);
+  expect(
+    summaryRow(summary("a", null, { tags: ["hotfix", "long-term-plan"] }), "A")
+      .tags,
+  ).toEqual(["hotfix", "long-term-plan"]);
   expect(
     summaryRow(
       summary("a", null, {

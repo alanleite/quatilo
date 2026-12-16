@@ -96,6 +96,14 @@ export function ArtifactView({
       ) : null}
       <div className="app-stack">
         <LaunchLinks artifact={artifact} />
+        {(artifact.tags ?? []).length > 0 ? (
+          <p className="app-tags">
+            Tags:{" "}
+            {(artifact.tags ?? []).map((tag) => (
+              <Tag key={tag} tone="blue" label={tag} />
+            ))}
+          </p>
+        ) : null}
         {finishedFlows(artifact).length > 0 ? (
           <p className="app-tags">
             Finished here:{" "}

@@ -1,6 +1,6 @@
+import { isEmpty } from "./catalog.ts";
 import type { ListFilters, ListPosition } from "./list-cursor.ts";
 import type { StepState } from "./run.ts";
-import { isEmpty } from "./catalog.ts";
 
 export function actionAvailable(
   fields: readonly Readonly<{
@@ -25,6 +25,7 @@ export function actionAvailable(
 export type ArtifactSummary = Readonly<{
   id: string;
   title: string | null;
+  tags: readonly string[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -52,6 +53,12 @@ export type ArtifactSummary = Readonly<{
       version: number | null;
     }> | null;
   }> | null;
+  /** The flow runs that finished on the artifact, in the order they finished. */
+  finishedFlowRuns: readonly Readonly<{
+    id: string;
+    flow: Readonly<{ id: string; name: string; version: number }>;
+    finishedAt: string;
+  }>[];
 }>;
 
 export type ListCandidate = Readonly<{
