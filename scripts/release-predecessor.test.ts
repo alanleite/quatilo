@@ -1,143 +1,100 @@
 import { expect, test } from "bun:test";
 import { releasePredecessor } from "./release-predecessor";
 
-const [head, gap, previous, older, unrelated] = [..."abcde"].map((digit) =>
-  digit.repeat(40),
-);
-const history = [head, gap, previous, older];
-const release = (commit: string, options = {}) => ({
+const [head, previous, older] = [..."abc"].map((digit) => digit.repeat(40));
+const build = (commit: string, options = {}) => ({
   tag_name: `release-${commit}`,
   draft: false,
-  prerelease: false,
+  prerelease: true,
   published_at: "2026-12-15T04:18:15Z",
   ...options,
 });
-const stable = (tag_name: string, options = {}) => ({
-  ...release(head),
+const version = (tag_name: string, options = {}) => ({
+  ...build(head),
+  prerelease: false,
   tag_name,
   ...options,
 });
 const candidate = `release-${head}`;
+const commits = { "v0.1.0": older, "v0.2.0": previous, "v0.10.0": previous };
 
-test("a test build starts from the nearest published first-parent release, pre-release or not", () => {
-  expect(
-    releasePredecessor(candidate, history, [
-      [
-        release(older),
-        release(unrelated),
-        release(head),
-        release(gap, { draft: true }),
-      ],
-      [release(previous, { prerelease: true })],
-    ]),
-  ).toBe(`release-${previous}`);
-  expect(
-    releasePredecessor(candidate, history, [
-      [release(older), stable("v0.1.0")],
-    ]),
-  ).toBe(`release-${older}`);
-});
-
-test("a test build starts from a published stable version on its first-parent history", () => {
+test("a build of main starts from the highest published version, never from an old build", () => {
   expect(
     releasePredecessor(
       candidate,
-      history,
       [
         [
-          stable("v0.1.0"),
-          stable("v0.2.0", { prerelease: true }),
-          stable(`runtime-sources-${gap}`),
+          version("v0.1.0"),
+          version("v0.2.0"),
+          version("v0.3.0", { draft: true }),
+          version("v0.4.0", { prerelease: true }),
+          version(`runtime-sources-${head}`),
+          build(previous),
+          build(older, { prerelease: false }),
         ],
       ],
-      true,
-      { "v0.1.0": older, "v0.2.0": gap },
+      false,
+      commits,
     ),
-  ).toBe("v0.1.0");
+  ).toBe("v0.2.0");
+  expect(() =>
+    releasePredecessor(candidate, [[build(previous)]], false, commits),
+  ).toThrow("no published version");
+});
+
+test("a build of main skips a version of its own commit", () => {
   expect(
     releasePredecessor(
       candidate,
-      history,
-      [[stable("v0.1.0"), release(previous)]],
+      [[version("v0.1.0"), version("v0.2.0")]],
       false,
-      { "v0.1.0": older },
-    ),
-  ).toBe(`release-${previous}`);
-  expect(
-    releasePredecessor(
-      candidate,
-      history,
-      [[stable("v0.1.0"), release(older)]],
-      false,
-      { "v0.1.0": previous },
+      { "v0.1.0": older, "v0.2.0": head },
     ),
   ).toBe("v0.1.0");
   expect(() =>
-    releasePredecessor(candidate, history, [[stable("v0.1.0")]], false, {
-      "v0.1.0": unrelated,
+    releasePredecessor(candidate, [[version("v0.2.0")]], false, {
+      "v0.2.0": head,
     }),
-  ).toThrow("first-parent history");
+  ).toThrow("no published version");
+  expect(() =>
+    releasePredecessor(candidate, [[version("v0.9.0")]], false, commits),
+  ).toThrow("cannot be resolved");
 });
 
-test("a stable version starts from the highest published stable version below it", () => {
+test("a version starts from the highest published version below it", () => {
   const listing = [
     [
-      stable("v0.1.0"),
-      stable("v0.10.0"),
-      stable("v0.9.0"),
-      stable("v0.11.0", { draft: true }),
-      stable("v0.10.5", { prerelease: true }),
-      release(previous, { prerelease: true }),
+      version("v0.1.0"),
+      version("v0.10.0"),
+      version("v0.9.0"),
+      version("v0.11.0", { draft: true }),
+      version("v0.10.5", { prerelease: true }),
+      build(previous),
     ],
   ];
-  expect(releasePredecessor("v0.11.0", history, listing)).toBe("v0.10.0");
-  expect(releasePredecessor("v0.9.5", history, listing)).toBe("v0.9.0");
-});
-
-test("the first stable version starts from the nearest published test build", () => {
-  expect(
-    releasePredecessor("v0.1.0", history, [
-      [release(previous, { prerelease: true }), release(older)],
-    ]),
-  ).toBe(`release-${previous}`);
-  expect(
-    releasePredecessor("v0.1.0", history, [[stable("v0.2.0"), release(older)]]),
-  ).toBe(`release-${older}`);
-});
-
-test("only a public repository's very first release has no predecessor", () => {
-  expect(releasePredecessor(candidate, history, [[]], true)).toBeNull();
-  expect(
-    releasePredecessor(candidate, history, [[release(head)]], true),
-  ).toBeNull();
-  expect(() => releasePredecessor(candidate, history, [[]])).toThrow(
-    "no published release",
+  expect(releasePredecessor("v0.11.0", listing)).toBe("v0.10.0");
+  expect(releasePredecessor("v0.9.5", listing)).toBe("v0.9.0");
+  expect(releasePredecessor("v0.10.0", listing)).toBe("v0.9.0");
+  expect(() => releasePredecessor("v0.0.9", listing)).toThrow(
+    "no published version",
   );
-  expect(() =>
-    releasePredecessor(candidate, history, [[release(unrelated)]], true),
-  ).toThrow("first-parent history");
 });
 
-test("a missing, invalid or ambiguous published predecessor stops the proof", () => {
+test("only a public repository's very first version has no predecessor", () => {
+  expect(releasePredecessor("v0.1.0", [[]], true)).toBeNull();
+  expect(releasePredecessor(candidate, [[build(previous)]], true)).toBeNull();
+  expect(() => releasePredecessor("v0.1.0", [[]])).toThrow(
+    "no published version",
+  );
+});
+
+test("an invalid or ambiguous listing stops the proof", () => {
   expect(() =>
-    releasePredecessor(candidate, history, [
-      [release(head), release(unrelated)],
-    ]),
-  ).toThrow("no published release");
-  expect(() =>
-    releasePredecessor(candidate, history, [
-      [release(previous), release(previous)],
-    ]),
+    releasePredecessor("v0.3.0", [[version("v0.1.0"), version("v0.1.0")]]),
   ).toThrow("ambiguous");
   expect(() =>
-    releasePredecessor(candidate, history, [
-      [release(previous, { published_at: null })],
-    ]),
+    releasePredecessor("v0.3.0", [[version("v0.1.0", { published_at: null })]]),
   ).toThrow("publication date missing");
-  expect(() => releasePredecessor(candidate, history, [null])).toThrow(
-    "invalid",
-  );
-  expect(() => releasePredecessor("v1.0", history, [[]])).toThrow(
-    "invalid release tag",
-  );
+  expect(() => releasePredecessor(candidate, [null])).toThrow("invalid");
+  expect(() => releasePredecessor("v1.0", [[]])).toThrow("invalid release tag");
 });

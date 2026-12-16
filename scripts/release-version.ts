@@ -3,20 +3,42 @@ import {
   compareStableVersions,
   parseReleaseTag,
 } from "@quatilo/release-schema";
+import { readTagNotes } from "./release-notes";
 
 export type ReleaseIdentity = Readonly<{
-  channel: "test" | "stable";
+  /**
+   * `candidate`: a build of `main`, proven and kept as Actions artifacts.
+   * `stable`: a version tag, published as a GitHub release.
+   * `rehearsal`: a dispatched dry run of a version, published nowhere.
+   */
+  mode: "candidate" | "stable" | "rehearsal";
   tag: string;
-  /** The stable version, empty for a test build. */
+  /** The version, empty for a build of `main`. */
   version: string;
 }>;
 
-/** Which release a workflow run publishes: a test build from `main` or the stable version of a tag. */
-export function identifyRelease(ref: string, commit: string): ReleaseIdentity {
+/**
+ * What a workflow run does: prove a build of `main`, publish the version a
+ * tag names, or rehearse a version given to a dispatched run on a branch.
+ */
+export function identifyRelease(
+  ref: string,
+  commit: string,
+  rehearse = "",
+): ReleaseIdentity {
   if (!/^[0-9a-f]{40}$/.test(commit))
     throw new Error("release commit must be a full lowercase SHA");
+  if (rehearse) {
+    if (parseReleaseTag(rehearse)?.kind !== "stable")
+      throw new Error(
+        `${rehearse} is not vMAJOR.MINOR.PATCH; refusing to rehearse`,
+      );
+    if (!ref.startsWith("refs/heads/"))
+      throw new Error("a rehearsal runs on a branch, never on a tag");
+    return { mode: "rehearsal", tag: rehearse, version: rehearse };
+  }
   if (ref === "refs/heads/main")
-    return { channel: "test", tag: `release-${commit}`, version: "" };
+    return { mode: "candidate", tag: `release-${commit}`, version: "" };
   const tag = ref.startsWith("refs/tags/")
     ? ref.slice("refs/tags/".length)
     : "";
@@ -24,7 +46,7 @@ export function identifyRelease(ref: string, commit: string): ReleaseIdentity {
     throw new Error(
       `${ref} is neither main nor a vMAJOR.MINOR.PATCH tag; refusing to publish`,
     );
-  return { channel: "stable", tag, version: tag };
+  return { mode: "stable", tag, version: tag };
 }
 
 /**
@@ -83,8 +105,12 @@ if (import.meta.main) {
     const repository = process.env.GITHUB_REPOSITORY ?? "";
     if (!output || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
       throw new Error("release identification requires the release workflow");
-    const identity = identifyRelease(ref, commit);
-    if (identity.channel === "stable") {
+    const identity = identifyRelease(
+      ref,
+      commit,
+      process.env.RELEASE_REHEARSAL ?? "",
+    );
+    if (identity.mode === "stable") {
       const tagged = (
         await Bun.$`git rev-parse ${`refs/tags/${identity.tag}^{commit}`}`.text()
       ).trim();
@@ -96,6 +122,9 @@ if (import.meta.main) {
           .quiet();
       if (onMain.exitCode !== 0)
         throw new Error(`${identity.tag} points at a commit outside main`);
+      await readTagNotes(repository, identity.tag);
+    }
+    if (identity.mode !== "candidate") {
       const listing =
         await Bun.$`gh api --paginate --slurp -H ${"Cache-Control: no-cache"} ${`repos/${repository}/releases?per_page=100`}`.text();
       const refusal = stableRefusal(
@@ -119,9 +148,9 @@ if (import.meta.main) {
     }
     await appendFile(
       output,
-      `channel=${identity.channel}\ntag=${identity.tag}\nversion=${identity.version}\n`,
+      `mode=${identity.mode}\ntag=${identity.tag}\nversion=${identity.version}\n`,
     );
-    console.log(`Release ${identity.tag} (${identity.channel})`);
+    console.log(`Release ${identity.tag} (${identity.mode})`);
   } catch (error) {
     console.error(
       `Release identification failed: ${Error.isError(error) ? error.message : String(error)}`,

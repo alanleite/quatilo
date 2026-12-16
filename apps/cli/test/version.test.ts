@@ -14,10 +14,17 @@ const [a, b] = ["a", "b"].map((digit) => digit.repeat(40));
 const early = "2026-12-01T10:00:00Z";
 const late = "2026-12-15T10:00:00Z";
 
-test("recognizes stable versions and test build tags", () => {
-  for (const tag of ["v0.1.0", "v10.20.30", `release-${a}`])
+test("recognizes stable versions only", () => {
+  for (const tag of ["v0.1.0", "v10.20.30"])
     expect(isReleaseTag(tag)).toBe(true);
-  for (const tag of ["v0.1", "v0.1.0-beta", "v00.1.0", "release-abc", "latest"])
+  for (const tag of [
+    "v0.1",
+    "v0.1.0-beta",
+    "v00.1.0",
+    "release-abc",
+    `release-${a}`,
+    "latest",
+  ])
     expect(isReleaseTag(tag)).toBe(false);
   expect(compareStableVersions("v0.10.0", "v0.2.0")).toBeGreaterThan(0);
   expect(compareStableVersions("v0.2.0", "release-x")).toBeNull();
@@ -89,23 +96,17 @@ test("prints the running version, commit and build time", () => {
   expect(releaseLabel({ version: null, commit: b })).toBe(`release-${b}`);
 });
 
-const stable = { kind: "channel", channel: "stable" } as const;
-const testing = { kind: "channel", channel: "test" } as const;
+const newest = { kind: "newest" } as const;
 
-test("the stable channel keeps only versions that are not pre-releases", () => {
-  expect(inSelection(stable, "v0.1.0", false)).toBe(true);
-  expect(inSelection(stable, "v0.1.0", true)).toBe(false);
-  expect(inSelection(stable, `release-${a}`, false)).toBe(false);
-  expect(inSelection(stable, "nightly", false)).toBe(false);
+test("the newest selection keeps only versions that are not pre-releases", () => {
+  expect(inSelection(newest, "v0.1.0", false)).toBe(true);
+  expect(inSelection(newest, "v0.1.0", true)).toBe(false);
+  expect(inSelection(newest, `release-${a}`, false)).toBe(false);
+  expect(inSelection(newest, `release-${a}`, true)).toBe(false);
+  expect(inSelection(newest, "nightly", false)).toBe(false);
 });
 
-test("the test channel keeps test builds, pre-release or not, and no versions", () => {
-  expect(inSelection(testing, `release-${a}`, true)).toBe(true);
-  expect(inSelection(testing, `release-${a}`, false)).toBe(true);
-  expect(inSelection(testing, "v0.1.0", false)).toBe(false);
-});
-
-test("an exact tag keeps only that release, never a pre-release version", () => {
+test("an exact tag keeps only that version, never a pre-release", () => {
   expect(inSelection({ kind: "tag", tag: "v0.1.0" }, "v0.1.0", false)).toBe(
     true,
   );
@@ -116,35 +117,23 @@ test("an exact tag keeps only that release, never a pre-release version", () => 
     false,
   );
   const build = `release-${a}`;
-  expect(inSelection({ kind: "tag", tag: build }, build, true)).toBe(true);
+  expect(inSelection({ kind: "tag", tag: build }, build, false)).toBe(false);
 });
 
-test("stable versions are ordered by version, test builds by publication", () => {
+test("versions are ordered by version, then by release id", () => {
   const releases = [
     { id: 1, tag: "v0.9.0", created: late },
     { id: 2, tag: "v0.10.0", created: early },
     { id: 3, tag: "v0.2.0", created: late },
+    { id: 4, tag: "v0.9.0", created: early },
   ];
-  expect(newestFirst(stable, releases).map((r) => r.tag)).toEqual([
-    "v0.10.0",
-    "v0.9.0",
-    "v0.2.0",
-  ]);
-  const builds = [
-    { id: 4, tag: `release-${a}`, created: early },
-    { id: 6, tag: `release-${b}`, created: late },
-    { id: 5, tag: `release-${"c".repeat(40)}`, created: late },
-  ];
-  expect(newestFirst(testing, builds).map((r) => r.id)).toEqual([6, 5, 4]);
-  expect(builds.map((r) => r.id)).toEqual([4, 6, 5]);
+  expect(newestFirst(releases).map((r) => r.id)).toEqual([2, 4, 1, 3]);
+  expect(releases.map((r) => r.id)).toEqual([1, 2, 3, 4]);
 });
 
-test("upgrade follows the recorded channel unless told otherwise", () => {
-  expect(upgradeSelection({}, undefined)).toEqual(stable);
-  expect(upgradeSelection({}, "test")).toEqual(testing);
-  expect(upgradeSelection({ channel: "stable" }, "test")).toEqual(stable);
-  expect(upgradeSelection({ channel: "test" }, undefined)).toEqual(testing);
-  expect(upgradeSelection({ version: "v0.1.0" }, "test")).toEqual({
+test("upgrade takes the highest version unless told an exact one", () => {
+  expect(upgradeSelection({})).toEqual(newest);
+  expect(upgradeSelection({ version: "v0.1.0" })).toEqual({
     kind: "tag",
     tag: "v0.1.0",
   });

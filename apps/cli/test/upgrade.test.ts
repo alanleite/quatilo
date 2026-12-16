@@ -24,7 +24,7 @@ function setup(options: Parameters<typeof createFakeInstallation>[1] = {}) {
   };
   const release = {
     ...input,
-    selection: { kind: "channel", channel: "stable" } as const,
+    selection: { kind: "newest" } as const,
   };
   const stage = createFakeReleaseStager(input, previous.schema, new Map());
   const source = createFakeReleaseSource(input);
@@ -520,7 +520,7 @@ function installedAt(
   };
 }
 
-test("following a channel never installs an older release", async () => {
+test("the newest version never installs an older release", async () => {
   const h = setup();
   const installation = installedAt(h, {
     version: "v0.2.0",

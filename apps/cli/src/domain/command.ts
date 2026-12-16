@@ -7,14 +7,14 @@ import {
   serviceHosts,
 } from "./installation-settings";
 import { defaultLines, maximumLines } from "./lifecycle.ts";
-import { type Channel, channels, isReleaseTag } from "./version";
+import { isReleaseTag } from "./version";
 
 export const usage = [
   "usage: quatilo init <folder> [--demo]",
   "       quatilo up [--workspace <folder>] [--credentials <folder>] [--data <folder>] [--port <n>] [--database-port <n>] [--web-port <n>] [--web-host <address>] [--no-studio-web]",
   "       quatilo user add <username> [--data <folder>]",
   "       quatilo user password <username> [--data <folder>]",
-  "       quatilo upgrade [--data <folder>] [--from <folder> | --channel stable|test | --version <vX.Y.Z|release-<commit>>] [--studio-web off] [--force]",
+  "       quatilo upgrade [--data <folder>] [--from <folder> | --version <vX.Y.Z>] [--studio-web off] [--force]",
   "       quatilo install [--workspace <folder>] [--credentials <folder>] [--data <folder>] [--port <n>] [--database-port <n>] [--web-port <n>] [--web-host <address>] [--dashboard-port <n>] [--no-studio-web] [--preview-host <private-ipv4>] [--release-repository <owner/repo>]",
   "       quatilo configure [--data <folder>] [--preview-host <private-ipv4>] [--release-repository <owner/repo>]",
   "       quatilo configure [--data <folder>] --studio-web off|on [--web-host <address>] [--web-port <n>]",
@@ -61,9 +61,7 @@ export type Command =
       data: string | null;
       from: string | null;
       force: boolean;
-      /** Follow this channel from now on; absent keeps the installation's. */
-      channel?: Channel;
-      /** Install exactly this release: `vX.Y.Z` or `release-<commit>`. */
+      /** Install exactly this version, `vX.Y.Z`. */
       version?: string;
       /** `--studio-web off`: turn the Studio web app off before any service changes. */
       studioWebOff?: true;
@@ -360,9 +358,8 @@ export function parseCommand(
     const force = args.filter((arg) => arg === "--force");
     const parsed = options(
       args.filter((arg) => arg !== "--force"),
-      ["--data", "--from", "--channel", "--version", "--studio-web"],
+      ["--data", "--from", "--version", "--studio-web"],
     );
-    const channel = parsed.values.get("--channel");
     const version = parsed.values.get("--version");
     const from = parsed.values.get("--from");
     const studioWeb = parsed.values.get("--studio-web");
@@ -383,25 +380,16 @@ export function parseCommand(
         ? ["--from needs a value"]
         : []),
       ...args.flatMap((arg, index) =>
-        (arg === "--channel" ||
-          arg === "--version" ||
-          arg === "--studio-web") &&
+        (arg === "--version" || arg === "--studio-web") &&
         args[index + 1] === "--force"
           ? [`${arg} needs a value`]
           : [],
       ),
-      ...(channel !== undefined &&
-      !(channels as readonly string[]).includes(channel)
-        ? ["--channel must be stable or test"]
-        : []),
       ...(version !== undefined && !isReleaseTag(version)
-        ? ["--version must be vMAJOR.MINOR.PATCH or release-<commit>"]
+        ? ["--version must be vMAJOR.MINOR.PATCH"]
         : []),
-      ...(channel !== undefined && version !== undefined
-        ? ["--channel and --version cannot be given together"]
-        : []),
-      ...(from !== undefined && (channel !== undefined || version !== undefined)
-        ? ["--from installs its bundle; it takes no --channel or --version"]
+      ...(from !== undefined && version !== undefined
+        ? ["--from installs its bundle; it takes no --version"]
         : []),
       ...(studioWeb === undefined ||
       studioWeb === "off" ||
@@ -416,7 +404,6 @@ export function parseCommand(
           data: parsed.values.get("--data") ?? null,
           from: from ?? null,
           force: force.length === 1,
-          ...(channel === undefined ? {} : { channel: channel as Channel }),
           ...(version === undefined ? {} : { version }),
           ...(studioWeb === "off" ? { studioWebOff: true as const } : {}),
         };

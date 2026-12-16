@@ -130,7 +130,7 @@ for (const { candidateHealthy, force } of [
           fenceToken: "b".repeat(64),
           release: {
             ...release,
-            selection: { kind: "channel", channel: "stable" },
+            selection: { kind: "newest" },
           },
         },
       );

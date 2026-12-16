@@ -32,7 +32,7 @@ export type ServiceAddress = z.infer<typeof addressSchema>;
 const settingsSchema = z.strictObject({
   version: z.literal(1),
   repository: releaseRepositoryName,
-  /** The release channel `upgrade` follows; absent means stable, so only "test" is written. */
+  /** The retired test channel, recorded by earlier releases; read and ignored. */
   channel: z.literal("test").optional(),
   workspace: absolute,
   credentials: absolute,

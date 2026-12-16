@@ -136,7 +136,7 @@ test("supervision and health derive from the recorded services", () => {
   ]);
 });
 
-test("records only the test channel; its absence means stable", () => {
+test("reads the test channel an earlier release recorded, and nothing else", () => {
   expect(parseInstallationSettings({ ...settings, channel: "test" })).toEqual({
     ...settings,
     channel: "test",

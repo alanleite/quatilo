@@ -21,7 +21,6 @@ import {
   readInstallationSettings,
   readInstallationView,
   updateLogRotation,
-  updateReleaseChannel,
   updateReleaseRepository,
   writeInstallationSettings,
 } from "./adapters/installation-settings.ts";
@@ -106,11 +105,7 @@ import {
   postgresPasswordFile,
   sessionImage,
 } from "./domain/state.ts";
-import {
-  type Channel,
-  upgradeSelection,
-  versionLine,
-} from "./domain/version.ts";
+import { upgradeSelection, versionLine } from "./domain/version.ts";
 import type {
   Installation,
   ReleaseSource,
@@ -567,48 +562,16 @@ async function managedConfigure(
   }
 }
 
-/** Records the channel an installation follows, under its lock, before it looks for a release. */
-async function recordChannel(
-  data: string,
-  channel: Channel,
-  report: (line: string) => void,
-): Promise<boolean> {
-  const root = await privateRoot(data);
-  const settings = root && (await readInstallationSettings(root));
-  if (!root || !settings) return true;
-  if ((settings.channel ?? "stable") === channel) return true;
-  const lock = await files.lockUpgrade(root);
-  if (lock.kind !== "locked") {
-    report(`installation lock is ${lock.kind}`);
-    return false;
-  }
-  try {
-    const current = await readInstallationSettings(root);
-    if (!current) return true;
-    await updateReleaseChannel(root, current, channel);
-    report(`Release channel: ${channel}`);
-    return true;
-  } catch {
-    report("the release channel could not be saved in installation.json");
-    return false;
-  } finally {
-    await lock.release();
-  }
-}
-
 export async function managedUpgrade(
   data: string,
   force: boolean,
   overrides: ManagedOverrides = {},
   choice: Readonly<{
-    channel?: Channel;
     version?: string;
     from?: boolean;
   }> = {},
 ): Promise<number> {
   const report = overrides.report ?? ((line: string) => console.error(line));
-  if (choice.channel && !(await recordChannel(data, choice.channel, report)))
-    return 1;
   const settings = await readInstallationSettings(data);
   if (!settings) {
     report("installation.json is missing, invalid or not private");
@@ -709,9 +672,7 @@ export async function managedUpgrade(
     const source =
       overrides.source ??
       createGithubReleaseSource(Boolean(overrides.verifier));
-    const selection = upgradeSelection(choice, settings.channel);
-    const channel =
-      selection.kind === "channel" ? selection.channel : "requested";
+    const selection = upgradeSelection(choice);
     const result = await upgrade(
       {
         files,
@@ -750,7 +711,7 @@ export async function managedUpgrade(
         : result.kind === "upgraded"
           ? `upgraded to ${result.commit}`
           : result.kind === "no-newer"
-            ? `already current: the newest release on the ${channel} channel is ${result.newest}`
+            ? `already current: the newest published version is ${result.newest}`
             : "already current",
     );
     if (!["upgraded", "already-current", "no-newer"].includes(result.kind))
@@ -954,9 +915,6 @@ async function install(
         const settings: InstallationSettings = {
           version: 1,
           repository: releaseRepository,
-          ...(release.value.version === undefined
-            ? { channel: "test" as const }
-            : {}),
           manager,
           ...(manager === "launchd"
             ? { domain: `gui/${process.getuid?.()}` }
@@ -1162,7 +1120,6 @@ export async function main(
     }
     const from = command.from;
     const choice = {
-      ...(command.channel === undefined ? {} : { channel: command.channel }),
       ...(command.version === undefined ? {} : { version: command.version }),
       from: from !== null,
     };

@@ -75,7 +75,7 @@ test("upgrade refuses the wrong service manager before making any change", async
   }
 });
 
-test("--channel is recorded before the upgrade looks for a release, and stable removes it", async () => {
+test("upgrade refuses --channel and leaves a channel an earlier release recorded as it is", async () => {
   const data = await mkdtemp(join(tmpdir(), "quatilo-upgrade-command-"));
   const manager = process.platform === "darwin" ? "systemd" : "launchd";
   const settings = {
@@ -121,20 +121,20 @@ test("--channel is recorded before the upgrade looks for a release, and stable r
     });
     const chosen = await upgrade("--channel", "test");
     expect(chosen.code).toBe(2);
-    expect(chosen.error).toContain("Release channel: test");
-    expect(chosen.error).toContain(
-      "service manager or platform is unsupported",
-    );
-    expect(await saved()).toEqual({ ...settings, channel: "test" });
-    const again = await upgrade();
-    expect(again.error).not.toContain("Release channel");
-    expect(await saved()).toEqual({ ...settings, channel: "test" });
-    const exact = await upgrade("--version", "v0.1.0");
-    expect(exact.error).not.toContain("Release channel");
-    expect(await saved()).toEqual({ ...settings, channel: "test" });
-    const stable = await upgrade("--channel", "stable");
-    expect(stable.error).toContain("Release channel: stable");
+    expect(chosen.error).toContain("--channel");
     expect(await saved()).toEqual(settings);
+    const recorded = { ...settings, channel: "test" };
+    await writeFile(join(data, "installation.json"), JSON.stringify(recorded), {
+      mode: 0o600,
+    });
+    for (const args of [[], ["--version", "v0.1.0"]]) {
+      const result = await upgrade(...args);
+      expect(result.code).toBe(2);
+      expect(result.error).toContain(
+        "service manager or platform is unsupported",
+      );
+      expect(await saved()).toEqual(recorded);
+    }
   } finally {
     await rm(data, { recursive: true, force: true });
   }

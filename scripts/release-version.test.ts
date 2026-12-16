@@ -12,17 +12,23 @@ const entry = (tag_name: string, options = {}) => ({
 const commits: Record<string, string> = { "v0.1.0": other, "v0.2.0": third };
 const commitOf = (tag: string) => commits[tag] ?? null;
 
-test("a merge to main publishes a test build and a version tag a stable release", () => {
+test("main proves a build, a version tag publishes it and a dispatched version rehearses it", () => {
   expect(identifyRelease("refs/heads/main", commit)).toEqual({
-    channel: "test",
+    mode: "candidate",
     tag: `release-${commit}`,
     version: "",
   });
   expect(identifyRelease("refs/tags/v0.1.0", commit)).toEqual({
-    channel: "stable",
+    mode: "stable",
     tag: "v0.1.0",
     version: "v0.1.0",
   });
+  for (const ref of ["refs/heads/main", "refs/heads/966-tag-releases"])
+    expect(identifyRelease(ref, commit, "v0.2.0")).toEqual({
+      mode: "rehearsal",
+      tag: "v0.2.0",
+      version: "v0.2.0",
+    });
 });
 
 test("refuses other refs, invalid versions and short commits", () => {
@@ -38,6 +44,13 @@ test("refuses other refs, invalid versions and short commits", () => {
   ])
     expect(() => identifyRelease(ref, commit)).toThrow("refusing to publish");
   expect(() => identifyRelease("refs/heads/main", "abc")).toThrow("full");
+  for (const version of ["v0.2", "0.2.0", `release-${commit}`, "latest"])
+    expect(() => identifyRelease("refs/heads/main", commit, version)).toThrow(
+      "refusing to rehearse",
+    );
+  expect(() => identifyRelease("refs/tags/v0.2.0", commit, "v0.2.0")).toThrow(
+    "on a branch",
+  );
 });
 
 test("a stable version must be above every other published one and name a new commit", () => {

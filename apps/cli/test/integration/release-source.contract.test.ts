@@ -19,7 +19,7 @@ const digest = `sha256:${"b".repeat(64)}`;
 const hash = (text: string) =>
   `sha256:${new Bun.CryptoHasher("sha256").update(text).digest("hex")}`;
 const repository = { private: true, full_name: "example/quatilo" };
-const tag = `release-${commit}`;
+const tag = "v0.1.0";
 const files = Object.fromEntries(
   [...releasePrograms, ...schemaFiles].map((name) => [name, digest]),
 );
@@ -28,7 +28,7 @@ const bundle = (platform: Platform) => ({
   digest: hash("a"),
   manifest: { commit, timestamp, platform, schema: digest, files },
 });
-const index = JSON.stringify({
+const buildIndex = JSON.stringify({
   commit,
   timestamp,
   bundles: {
@@ -36,6 +36,23 @@ const index = JSON.stringify({
     "linux-x64": bundle("linux-x64"),
   },
 });
+const stableIndex = (version: string) =>
+  JSON.stringify({
+    version,
+    commit,
+    timestamp,
+    bundles: {
+      "darwin-arm64": {
+        ...bundle("darwin-arm64"),
+        manifest: { version, ...bundle("darwin-arm64").manifest },
+      },
+      "linux-x64": {
+        ...bundle("linux-x64"),
+        manifest: { version, ...bundle("linux-x64").manifest },
+      },
+    },
+  });
+const index = stableIndex(tag);
 const asset = (id: number, name: string, text: string) => ({
   id,
   name,
@@ -61,12 +78,11 @@ const signedListing = {
   assets: [...assets, asset(5, "release.evidence", "attestation")],
 };
 
-const testChannel = { kind: "channel", channel: "test" } as const;
 const localRequest = {
   root: "/versions",
   repository: "example/quatilo",
   platform: "linux-x64" as const,
-  selection: testChannel,
+  selection: { kind: "newest" } as const,
 };
 
 releaseSourceContract("local release", async () => {
@@ -87,12 +103,12 @@ test("the local source refuses an old index on arm64 and selects a native archiv
   const request = { ...localRequest, platform: "linux-arm64" as const };
   const manifest = join(folder, "release.json");
   try {
-    await writeFile(manifest, index);
+    await writeFile(manifest, buildIndex);
     expect(await source.latest(request)).toEqual({
       kind: "refused",
       reason: "release has no linux-arm64 bundle",
     });
-    const release = JSON.parse(index);
+    const release = JSON.parse(buildIndex);
     release.bundles["linux-arm64"] = bundle("linux-arm64");
     await writeFile(manifest, JSON.stringify(release));
     await writeFile(join(folder, "quatilo-linux-arm64.tar.gz"), "arm archive");
@@ -348,23 +364,6 @@ test("refuses a private repository without a read token or a different repositor
   expect((await different.latest(localRequest)).kind).toBe("refused");
 });
 
-const stableIndex = (version: string) =>
-  JSON.stringify({
-    version,
-    commit,
-    timestamp,
-    bundles: {
-      "darwin-arm64": {
-        ...bundle("darwin-arm64"),
-        manifest: { version, ...bundle("darwin-arm64").manifest },
-      },
-      "linux-x64": {
-        ...bundle("linux-x64"),
-        manifest: { version, ...bundle("linux-x64").manifest },
-      },
-    },
-  });
-
 function channelSource(
   releases: readonly Readonly<{
     tag: string;
@@ -429,14 +428,16 @@ const channelReleases = [
     prerelease: true,
     created: "2026-12-13T12:00:00Z",
   },
-  { tag, index, prerelease: true, created: "2026-12-14T12:00:00Z" },
+  {
+    tag: `release-${commit}`,
+    index: buildIndex,
+    prerelease: true,
+    created: "2026-12-14T12:00:00Z",
+  },
 ];
 
-test("the stable channel takes the highest version and never a pre-release", async () => {
-  const result = await channelSource(channelReleases).latest({
-    ...localRequest,
-    selection: { kind: "channel", channel: "stable" },
-  });
+test("the newest selection takes the highest version and never a pre-release", async () => {
+  const result = await channelSource(channelReleases).latest(localRequest);
   expect(result.kind).toBe("release");
   if (result.kind !== "release") return;
   expect(result.identity).toEqual({ version: "v0.10.0", commit, timestamp });
@@ -445,15 +446,18 @@ test("the stable channel takes the highest version and never a pre-release", asy
   );
 });
 
-test("the test channel takes the newest test build, pre-release or not", async () => {
-  const result = await channelSource(channelReleases).latest(localRequest);
-  expect(result.kind).toBe("release");
-  if (result.kind === "release")
-    expect(result.identity).toEqual({ version: null, commit, timestamp });
-  expect(
-    (await channelSource(channelReleases.slice(0, 3)).latest(localRequest))
-      .kind,
-  ).toBe("refused");
+test("a build of main without a version is never selected, pre-release or not", async () => {
+  for (const prerelease of [true, false])
+    expect(
+      await channelSource([
+        {
+          tag: `release-${commit}`,
+          index: buildIndex,
+          prerelease,
+          created: timestamp,
+        },
+      ]).latest(localRequest),
+    ).toEqual({ kind: "refused", reason: "no complete version is published" });
 });
 
 test("an exact tag selects that release, but a pre-release is never a stable version", async () => {
@@ -463,11 +467,12 @@ test("an exact tag selects that release, but a pre-release is never a stable ver
     selection: { kind: "tag", tag: "v0.1.0" },
   });
   expect(exact.kind === "release" && exact.identity.version).toBe("v0.1.0");
-  const build = await source.latest({
-    ...localRequest,
-    selection: { kind: "tag", tag },
-  });
-  expect(build.kind === "release" && build.identity.version).toBeNull();
+  expect(
+    await source.latest({
+      ...localRequest,
+      selection: { kind: "tag", tag: `release-${commit}` },
+    }),
+  ).toEqual({ kind: "refused", reason: "invalid release request" });
   expect(
     await source.latest({
       ...localRequest,
@@ -487,8 +492,7 @@ test("an exact tag selects that release, but a pre-release is never a stable ver
 test("a tag that differs from its index's version is refused", async () => {
   for (const releases of [
     [{ tag: "v0.2.0", index: stableIndex("v0.1.0"), created: timestamp }],
-    [{ tag: "v0.2.0", index, created: timestamp }],
-    [{ tag, index: stableIndex("v0.1.0"), created: timestamp }],
+    [{ tag: "v0.2.0", index: buildIndex, created: timestamp }],
   ])
     expect(
       await channelSource(releases).latest({

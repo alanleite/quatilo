@@ -26,9 +26,9 @@ It uses scripted model responses and a stand-in for GitHub, not live providers.
 
 [The install script](/architecture/distribution#the-install-script) checks the
 archive digest and GitHub provenance before running the downloaded CLI. It
-installs the newest stable `vX.Y.Z` by default, and `--channel test` or
-`--version` select a build of `main` or an exact release; synthetic tests drive
-it under `sh` and `dash` against a stand-in for the GitHub API. The release
+installs the newest `vX.Y.Z` by default, `--version` selects an exact one, and
+it refuses `--channel`; synthetic tests drive it under `sh` and `dash` against
+a stand-in for the GitHub API. The release
 build cross-compiles the Linux arm64 bundle on an x64 Linux runner with the
 upstream Bun runtime, checked against its pinned digest; the workflow built
 `v0.1.0`'s attested bundles that way. Its CLI usage and read-only validation
@@ -74,18 +74,23 @@ existed. `status` shows the running CLI and the active release's version.
 Reboot and login recovery with Docker starting late have not been verified.
 
 Quatilo is in beta, and `v0.1.0` is its first public release; while
-versions are 0.x, a minor version may make incompatible changes. A pushed version tag
-publishes a stable release and each merge a `release-<commit>` pre-release on
-the test channel, as [Versions and channels](/architecture/distribution#versions-and-channels)
-describes. `quatilo upgrade` follows the installation's channel, takes
-`--channel` and `--version`, and never installs an older release;
-`quatilo --version` prints the running version. Fast tests cover the tag
-checks, the channel selection, downgrades, the publisher's naming and its
-annotated tags, and the predecessor of each channel. The `v0.1.0` tag published
+versions are 0.x, a minor version may make incompatible changes. The newest
+version is `v0.1.1`. Only a pushed version tag publishes a release, with the
+tag's message as its notes, as [Versions](/architecture/distribution#versions)
+describes; a merge builds and proves the upgrade without publishing. The
+`quatilo-release` skill proposes the version and changelog and tags after the
+maintainer confirms. `quatilo upgrade` takes the highest version or the one
+`--version` names, ignores a `channel` an earlier CLI recorded, and never
+installs an older release; `quatilo --version` prints the running version.
+Fast tests cover the tag checks, the notes read from an annotated tag, the
+version and changelog the skill's script proposes, the rehearsal publisher,
+downgrades and the predecessor of each candidate. The `v0.1.0` tag published
 through the stable path of the workflow with provenance on its tag ref; with no
-earlier release in the public repository, its proof was a fresh install, and
-the next version tag's proof upgrades from `v0.1.0`. Installations whose
-CLI predates channels upgrade once with the target release's CLI.
+earlier release in the public repository, its proof was a fresh install. A
+dispatched rehearsal of the tag path ran on the branch that introduced it; no
+tag has yet been published through the annotated-tag path. Installations whose
+CLI predates versions upgrade once with the target release's CLI, and a CLI
+that follows the test channel switches once with `upgrade --channel stable`.
 
 [Spec 097](https://github.com/alanleite/quatilo/blob/main/specs/097-studio-web-optional/spec.md)
 lets an installation run without the Studio web app: `install --no-studio-web`,
