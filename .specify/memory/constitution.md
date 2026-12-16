@@ -1,10 +1,14 @@
 <!--
 Sync Impact Report
-Version: 2.3.0 -> 2.4.0 (MINOR: the merge requirement in Development Workflow and Quality Gates changes from local checks to the required GitHub Actions check)
-Modified: Development Workflow and Quality Gates, "Before merge"
+Version: 2.4.0 -> 3.0.0 (MAJOR: Principle VI is redefined; sessions no longer receive only the
+network they declared, their network is open on purpose)
+Modified: VI. Isolated, Least-Access Agent Sessions (title kept): network removed from what a
+session declares; isolation stated as the read-only filesystem, credentials only as files and no
+Studio or Git credential in the session; egress restriction left to the company's infrastructure
 Added sections: none. Removed sections: none.
-Templates and docs: AGENTS.md, docs/contributing/how-we-work.md, docs/contributing/writing-docs.md,
-.github/pull_request_template.md, .opencode/skills/quatilo-verify and quatilo-review updated
+Templates and docs: .specify/templates/plan-template.md lists the principle by its unchanged title,
+no change. docs/product/guarantees.md, docs/product/components.md, docs/architecture/runner.md,
+docs/architecture/decisions.md and docs/status/build.md already describe the open network (#27)
 Deferred: none
 -->
 # Quatilo Constitution
@@ -112,8 +116,13 @@ the decision.
 
 Scope: product behavior.
 
-- Every agent session MUST run isolated and receive only the access, credentials and network
-  it declared.
+- Every agent session MUST run isolated and receive only the access and credentials it
+  declared.
+- A session's network is open on purpose: it reaches the internet and the local network,
+  including the remote MCP servers its workspace configures. Its isolation MUST come from a
+  read-only root filesystem and workspace, AI provider credentials only as mounted files, and no
+  Studio or Git credential in the session. A company that restricts egress does so in its own
+  infrastructure; Quatilo MUST NOT claim network confinement it does not enforce.
 - Isolation and confinement claims MUST be backed by evidence of the effective access, not
   inferred from the use of a container or a tool.
 - Sessions MUST be tracked from admission to result, so no work is lost and no result is
@@ -217,4 +226,4 @@ Rationale: small, verified steps are cheaper to review, to prove and to undo.
   pending the maintainer's decision and listed in the pull request; it starts no new round.
 - Runtime guidance for documentation lives in docs/contributing/writing-docs.md.
 
-**Version**: 2.4.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-15
+**Version**: 3.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-16
