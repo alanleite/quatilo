@@ -223,7 +223,7 @@ test("quatilo up starts both components with App settings outside their sessions
       select md5(to_jsonb(a)::text) as hash from quatilo.artifacts a where id = ${artifact}`;
     const [dataBefore] = await sql<{ hash: string }[]>`
       select md5(
-        (select row_to_json(f)::text from quatilo.flow_runs f where id = ${flowRun}) ||
+        (select (to_jsonb(f) - 'reopened_from' - 'reopened_step' - 'reopen_reason')::text from quatilo.flow_runs f where id = ${flowRun}) ||
         (select to_jsonb(v)::text from quatilo.versions v where flow_run = ${flowRun}) ||
         (select row_to_json(w)::text from quatilo.work_items w where id = ${work})
       ) as hash`;
@@ -372,12 +372,24 @@ test("quatilo up starts both components with App settings outside their sessions
       expect(artifactAfter?.tags).toEqual([]);
       const [dataAfter] = await again<{ hash: string }[]>`
         select md5(
-          (select row_to_json(f)::text from quatilo.flow_runs f where id = ${flowRun}) ||
+          (select (to_jsonb(f) - 'reopened_from' - 'reopened_step' - 'reopen_reason')::text from quatilo.flow_runs f where id = ${flowRun}) ||
           (select (to_jsonb(v) - 'generation_files')::text from quatilo.versions v where flow_run = ${flowRun}) ||
           (select row_to_json(w)::text from quatilo.work_items w where id = ${work})
         ) as hash`;
       expect(dataBefore?.hash).toBeDefined();
       expect(dataAfter).toEqual(dataBefore);
+      expect([
+        ...(await again`
+          select reopened_from, reopened_step, reopen_reason, state
+          from quatilo.flow_runs where id = ${flowRun}`),
+      ]).toEqual([
+        {
+          reopened_from: null,
+          reopened_step: null,
+          reopen_reason: null,
+          state: expect.any(String),
+        },
+      ]);
       const [legacyVersion] = await again<{ generation_files: unknown }[]>`
         select generation_files from quatilo.versions where flow_run = ${flowRun}`;
       expect(legacyVersion?.generation_files).toBeNull();
@@ -405,6 +417,7 @@ test("quatilo up starts both components with App settings outside their sessions
         { name: "fact-log-001-launch-decision" },
         { name: "dashboard-001-reader" },
         { name: "005-studio-artifact-tags" },
+        { name: "006-studio-reopen-step" },
         { name: "005-synthetic" },
       ]);
       expect([

@@ -5,6 +5,8 @@ version: 1
 id: fix
 name: Fix
 tags: [hotfix]
+reopen:
+  roles: [engineering]
 steps:
   - id: describe
     name: Describe the bug

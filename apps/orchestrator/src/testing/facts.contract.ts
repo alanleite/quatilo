@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { type Event, isFactReadRefused } from "../domain/facts.ts";
 import type { Facts } from "../ports.ts";
-import { approvedChange, started } from "./fixtures.ts";
+import { approvedChange, started, uuid } from "./fixtures.ts";
 
 export type FactsHarness<Tx> = Readonly<{
   facts: Facts<Tx>;
@@ -38,6 +38,8 @@ export function factsContract<Tx>(
       });
       const read = await ofArtifact(h, "art-facts-1");
       if (isFactReadRefused(read)) throw new Error("expected valid facts");
+      expect(read.at(-1)?.causedBy).toBe(uuid(1));
+      expect(read[0]?.causedBy).toBeNull();
       expect(read.map((f) => f.type)).toEqual([
         "flow-run.started",
         "version.recorded",

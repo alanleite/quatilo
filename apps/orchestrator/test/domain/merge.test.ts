@@ -30,6 +30,9 @@ import {
 const versions = [
   {
     name: "change-plan",
+    flow: "change",
+    step: "plan",
+    flowRun: "fr-change",
     version: 1,
     files: [{ path: "fields.json", hash: hashOf(1) }],
   },

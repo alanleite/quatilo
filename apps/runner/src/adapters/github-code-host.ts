@@ -1,6 +1,7 @@
 // The CodeHost port on GitHub's REST API (specs/015-runner-repositories,
 // research R11): lists the open pull request from the branch to the base and
-// opens one when there is none. The token is read from its file at each
+// opens one when there is none; asked to, it sets the title and body of one it
+// found (specs/110-reopen-step). The token is read from its file at each
 // call. `apiUrl` is https://api.github.com by default; GitHub Enterprise, or
 // a local stand-in in tests, names another.
 import { readFileSync } from "node:fs";
@@ -41,6 +42,7 @@ export function createGitHubCodeHost(
       base,
       title,
       body,
+      update,
     }): Promise<PullRequestResult> => {
       const failed = (reason: string): PullRequestResult => ({
         kind: "failed",
@@ -107,9 +109,35 @@ export function createGitHubCodeHost(
           return "listing pull requests failed";
         }
       };
+      // Sets the title and body of a pull request found open, when asked
+      // (spec 110). A refused or failed update keeps the pull request as it
+      // was: the step's code is pushed and its pull request is open, so the
+      // text alone never fails it.
+      const found = async (
+        pull: Readonly<{ number: number; url: string }>,
+      ): Promise<PullRequestResult> => {
+        if (update === true)
+          try {
+            const current = await headers();
+            if (typeof current !== "string") {
+              const answer = await fetch(`${pulls}/${pull.number}`, {
+                method: "PATCH",
+                headers: { ...current, "Content-Type": "application/json" },
+                body: JSON.stringify({ title, body }),
+                redirect: "error",
+                signal: AbortSignal.timeout(requestLimitMs),
+              });
+              if (answer.status === 401) input.credential?.invalidate();
+              await answer.body?.cancel();
+            }
+          } catch {
+            // The update failed; the pull request stays as it was.
+          }
+        return { kind: "found", ...pull };
+      };
       const listed = await list();
       if (typeof listed === "string") return failed(listed);
-      if (listed !== null) return { kind: "found", ...listed };
+      if (listed !== null) return found(listed);
       try {
         const current = await headers();
         if (typeof current === "string") return failed(current);
@@ -131,7 +159,7 @@ export function createGitHubCodeHost(
         if (answer.status === 422) {
           const again = await list();
           if (typeof again === "string") return failed(again);
-          if (again !== null) return { kind: "found", ...again };
+          if (again !== null) return found(again);
         }
         return failed(`opening the pull request answered ${answer.status}`);
       } catch {

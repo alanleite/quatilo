@@ -381,6 +381,8 @@ export function createHttpStudioApi(
       }),
     retry: (token, flowRun, step) =>
       call("POST", `${stepPath(flowRun, step)}/retry`, token),
+    reopenStep: (token, flowRun, step, reason) =>
+      call("POST", `${stepPath(flowRun, step)}/reopen`, token, { reason }),
     resolveExecutionRun: (token, artifact, executionRun, note) =>
       call(
         "POST",

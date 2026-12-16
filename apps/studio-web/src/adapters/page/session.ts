@@ -158,6 +158,7 @@ export function guarded(
     comment: watch(api.comment),
     react: watch(api.react),
     retry: watch(api.retry),
+    reopenStep: watch(api.reopenStep),
     restartExecutionRun: watch(api.restartExecutionRun),
     resolveExecutionRun: watch(api.resolveExecutionRun),
     decideLaunch: watch(api.decideLaunch),

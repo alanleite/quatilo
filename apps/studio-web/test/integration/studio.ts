@@ -13,6 +13,7 @@ import {
 } from "../../../../scripts/db-prepare.ts";
 import { recreateDatabase } from "../../../../scripts/integration/test-reset.ts";
 import {
+  briefFlow,
   catalogFile,
   followFlow,
   formFlow,
@@ -56,6 +57,7 @@ function writeWorkspace(): string {
   write("studio.yaml", optionsFile);
   write("models.yaml", modelsFile);
   write("opencode.json", opencodeFile);
+  write("flows/brief.yaml", briefFlow);
   write("flows/form.yaml", formFlow);
   write("flows/pair.yaml", pairFlow);
   write("flows/pair-input.yaml", pairInputFlow);

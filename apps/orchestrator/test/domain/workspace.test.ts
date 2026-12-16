@@ -41,6 +41,34 @@ describe("executions (FR-003)", () => {
     expect(e?.steps[2]).toMatchObject({ waitMinutes: 60 });
   });
 
+  test("title prefixes by tag: trimmed one-line prefixes of 1 to 32 characters, keyed by tags (spec 110)", () => {
+    const loaded = load({
+      ...implementYaml,
+      pullRequest: { titlePrefixes: { feature: " feat: ", hotfix: "fix:" } },
+    });
+    expect(loaded.problems).toEqual([]);
+    expect(loaded.byId.get("implement")?.pullRequest).toEqual({
+      titlePrefixes: { feature: "feat:", hotfix: "fix:" },
+    });
+    expect(load(implementYaml).byId.get("implement")).not.toHaveProperty(
+      "pullRequest",
+    );
+    for (const pullRequest of [
+      { titlePrefixes: { Feature: "feat:" } },
+      { titlePrefixes: { "bad tag": "feat:" } },
+      { titlePrefixes: { feature: "   " } },
+      { titlePrefixes: { feature: "x".repeat(33) } },
+      { titlePrefixes: { feature: "feat:\nmore" } },
+      { titlePrefixes: { feature: 1 } },
+      { titlePrefixes: {}, extra: true },
+      {},
+    ]) {
+      const refused = load({ ...implementYaml, pullRequest });
+      expect(refused.byId.size).toBe(0);
+      expect(refused.problems.join("\n")).toContain("x.yaml.pullRequest");
+    }
+  });
+
   test("only a valid session step can declare preview ports", () => {
     const step = implementYaml.steps[0];
     const withPreview = (preview: unknown) => ({

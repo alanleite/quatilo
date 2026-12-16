@@ -5,6 +5,7 @@ import {
   type LaunchGuardrail,
   type MergeMethod,
   previewPorts,
+  tag,
   thinking,
   validateServices,
   workspaceModel,
@@ -74,12 +75,38 @@ const mergeStepSchema = z.strictObject({
   onFail: onFailSchema.optional(),
 });
 
+/** The longest prefix a pull request's title takes, after trimming. */
+export const titlePrefixMaxLength = 32;
+
+/**
+ * A title prefix: one line of 1 to 32 characters after trimming, kept
+ * trimmed (specs/110-reopen-step).
+ */
+const titlePrefix = z
+  .string()
+  .transform((text) => text.trim())
+  .pipe(
+    z
+      .string()
+      .min(1, "must not be empty")
+      .max(
+        titlePrefixMaxLength,
+        `must be at most ${titlePrefixMaxLength} characters`,
+      )
+      .regex(/^[^\r\n\u2028\u2029\u0085\v\f]+$/, "must be one line"),
+  );
+
 const executionSchema = z.strictObject({
   version: positive,
   id: safeName,
   name: z.string().min(1),
   rollout: z.strictObject({ flow: safeName, step: safeName }).optional(),
   restart: z.strictObject({ roles: z.array(safeName).min(1) }),
+  pullRequest: z
+    .strictObject({
+      titlePrefixes: z.record(tag, titlePrefix),
+    })
+    .optional(),
   steps: z.array(z.union([sessionStepSchema, mergeStepSchema])).min(1),
 });
 
@@ -112,6 +139,13 @@ export type Execution = Readonly<{
   name: string;
   rollout?: Readonly<{ flow: string; step: string }>;
   restartRoles: readonly string[];
+  /**
+   * The prefix of the title of the pull requests its sessions ensure, by
+   * artifact tag; the first of the artifact's sorted tags with a prefix wins.
+   */
+  pullRequest?: Readonly<{
+    titlePrefixes: Readonly<Record<string, string>>;
+  }>;
   steps: readonly Step[];
   /** How many times the run may go back to each step that an `onFail` names. */
   limits: Readonly<Record<string, number>>;
@@ -295,6 +329,11 @@ function toExecution(raw: z.infer<typeof executionSchema>): Execution {
     name: raw.name,
     ...(raw.rollout === undefined ? {} : { rollout: raw.rollout }),
     restartRoles: raw.restart.roles,
+    ...(raw.pullRequest === undefined
+      ? {}
+      : {
+          pullRequest: { titlePrefixes: { ...raw.pullRequest.titlePrefixes } },
+        }),
     steps,
     limits: Object.fromEntries(
       raw.steps.flatMap((s) =>

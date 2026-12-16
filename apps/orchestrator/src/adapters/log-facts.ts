@@ -31,6 +31,7 @@ export function createLogFacts(sql: Sql): Facts<TransactionSql> {
         flowRun: event.flowRun ?? null,
         actorKind: event.actor.kind,
         actorId: event.actor.id,
+        causedBy: event.causedBy ?? null,
         payload: event.payload,
       }));
     },

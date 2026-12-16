@@ -314,7 +314,12 @@ export type Repositories = Readonly<{
 
 /** Where pull requests are found and opened (spec 015, FR-016). */
 export type CodeHost = Readonly<{
-  /** The open pull request from the branch to the base, found or opened. */
+  /**
+   * The open pull request from the branch to the base, found or opened. One
+   * it opens gets the title and body; one it finds gets them only with
+   * `update` (spec 110). An update the host refuses still answers `found`,
+   * with the pull request's text as it was.
+   */
   ensurePullRequest: (
     input: Readonly<{
       repository: string;
@@ -322,6 +327,7 @@ export type CodeHost = Readonly<{
       base: string;
       title: string;
       body: string;
+      update?: boolean;
     }>,
   ) => Promise<PullRequestResult>;
 }>;

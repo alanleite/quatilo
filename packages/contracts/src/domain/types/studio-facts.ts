@@ -191,7 +191,48 @@ export const studioFactTypes = [
   studioFact("flow-run.finished", {
     requires: ["artifact", "flowRun"],
     person: true,
-    payload: { flow: step },
+    payload: {
+      flow: step,
+      /**
+       * The artifact's title when the flow run finished, null while it has
+       * none; absent on facts written before it (specs/110-reopen-step).
+       */
+      title: z.string().min(1).nullable().optional(),
+    },
+  }),
+  /**
+   * A person holding one of the roles the flow names under `reopen`
+   * reopened a finished step of the artifact's newest flow run, with a
+   * reason. The envelope names the reopened run and the step's approved
+   * version; `newFlowRun` is the flow run the reopening started from that
+   * step, and the reopened run is superseded (specs/110-reopen-step).
+   */
+  studioFact("step.reopened", {
+    requires: ["artifact", "artifactVersion", "flowRun"],
+    person: true,
+    payload: {
+      step,
+      number,
+      reason: z.string().min(1).max(10_000),
+      roles,
+      newFlowRun: z.uuid(),
+    },
+  }),
+  /**
+   * A reopening took the approval of a finished step away: the reopened
+   * step itself and every step after it. It names the version that lost
+   * its approval and the people whose approvals counted for it
+   * (specs/110-reopen-step).
+   */
+  studioFact("version.approval-lost", {
+    requires: ["artifact", "artifactVersion", "flowRun"],
+    component: true,
+    payload: {
+      step,
+      number,
+      reopenedStep: step,
+      approvals: z.array(z.strictObject({ person: z.string().min(1), roles })),
+    },
   }),
   /**
    * A person holding one of the roles an execution names under `restart`

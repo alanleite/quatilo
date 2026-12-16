@@ -171,10 +171,20 @@ The input versions, each with a name, its number and the exact path and content 
 Any person's input as JSON, or `null`. The Runner does not read it; it only writes it as a file for the session.
 
 **`code`**\
-Present only for a code session, as [Code sessions](#code-sessions) describes: the artifact's branch, given whole, and how to prepare it.
+Present only for a code session, as [Code sessions](#code-sessions) describes: the artifact's branch, given whole, how to prepare it, and optionally `pullRequest`, the title of its pull requests in one line of at most 256 characters, the Markdown links to the approved work, and the footer in one line.
 
 ```json
-{ "code": { "branch": "quatilo/art-7f3a", "prepare": "continue" } }
+{
+  "code": {
+    "branch": "quatilo/art-7f3a",
+    "prepare": "continue",
+    "pullRequest": {
+      "title": "fix: Payment fails on Safari",
+      "links": "- Artifact: [Payment fails on Safari](https://studio.example.com/#/artifacts/art-7f3a)",
+      "footer": "Quatilo execution run 0193c2, step implement, attempt 1"
+    }
+  }
+}
 ```
 
 ### The result
@@ -540,6 +550,9 @@ Each working tree is mounted on its own at `/run/repos/<service>`, so the sessio
 
 **Published after the session**\
 Only when the run would otherwise succeed, with nothing failed so far, and no cancel or lost lease came, the Runner commits each repository the session changed, ignoring what its ignore rules exclude, in one commit per repository with a message it composes from the request. It refuses the whole step with `output-invalid`, pushing nothing, when a working tree is no longer a real folder or holds an entry named `.git` outside its ignored paths. Then it pushes each repository whose branch head changed, only to the artifact's branch and only on the head it prepared, checked by the remote at the push, so a moved branch fails the attempt with `branch-moved`; it checks the cancel before each push, and a cancel met during a push lets that push finish and still ends the run cancelled. Last, it ensures the pull request of every branch that holds commits its base does not, whether this attempt or an earlier one pushed them. Each push, pull request and failure is a run event.
+
+**The pull request's title and description**\
+When the request names `pullRequest`, the Runner titles each pull request it opens with its title and builds the description from four sections, in order: the session's summary, the request's links, the session's checks, and the request's footer. The session writes them to `pull-request.json` in its output folder: a nonblank `summary` of at most 20,000 characters, and optionally `checks`, at most 50 nonblank lines of at most 500 characters each. A missing or invalid file never fails the step. The description then says that the session wrote no summary and reported no checks. When the Runner finds an open pull request and the session wrote a valid file, it sets the title and description again, so a later session, such as the validation, replaces the summary and the checks. A session that wrote none leaves an existing pull request as it is. The Runner cuts the summary so the description stays within GitHub's 65,536 characters. A failed update leaves the earlier text and does not fail the step, since the code is already pushed. A request without `pullRequest` gets a title and a line naming the branch and the run.
 
 **What goes on and what stays**\
 A step that changed nothing in a repository pushes nothing there. For a service without required signing, starting from scratch replaces the branch, so a step that changed nothing sets it to the base's head. Pushes across repositories are not atomic: when one is refused after another pushed, the earlier push stays, and the next attempt prepares from it.

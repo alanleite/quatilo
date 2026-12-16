@@ -70,6 +70,7 @@ export function createFakeFacts(db: FakeDatabase): FakeFacts {
           flowRun: read.event.flowRun ?? null,
           actorKind: read.event.actor.kind,
           actorId: read.event.actor.id,
+          causedBy: read.event.causedBy ?? null,
           payload: read.event.payload,
         });
       }

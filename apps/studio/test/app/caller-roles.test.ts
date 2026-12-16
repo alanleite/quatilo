@@ -39,6 +39,7 @@ describe("the caller's roles on a step", () => {
     expect(Object.keys(byAna)).toEqual([
       "artifact",
       "flowRun",
+      "flowRunState",
       "selectionRevision",
       "consideredFiles",
       "step",

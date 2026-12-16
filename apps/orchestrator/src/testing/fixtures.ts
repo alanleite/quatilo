@@ -232,6 +232,59 @@ export function studioFlowFacts(
   return events;
 }
 
+/**
+ * Studio's facts of a person reopening a step of `flowRun`, as Studio
+ * writes them (specs/110-reopen-step): the `step.reopened`, then one
+ * `version.approval-lost` for each step in `lost`, the reopened one first.
+ * The new flow run's own facts follow from `studioFlowFacts`.
+ */
+export function reopenFacts(
+  input: Readonly<{
+    artifact: string;
+    flowRun: string;
+    newFlowRun: string;
+    step: string;
+    number?: number;
+    lost: readonly Readonly<{ step: string; number: number }>[];
+    person?: string;
+    from: number;
+  }>,
+): readonly Event[] {
+  const base = (n: number, type: string, step: string, number: number) => ({
+    id: uuid(input.from + n),
+    type,
+    version: 1,
+    time: isoAt(500 + n),
+    producer: "studio",
+    artifact: input.artifact,
+    artifactVersion: `${input.flowRun}/${step}/${number}`,
+    flowRun: input.flowRun,
+  });
+  return [
+    {
+      ...base(0, "step.reopened", input.step, input.number ?? 1),
+      actor: { kind: "person", id: input.person ?? "ana" },
+      payload: {
+        step: input.step,
+        number: input.number ?? 1,
+        reason: "The plan misses the Safari case.",
+        roles: ["engineering"],
+        newFlowRun: input.newFlowRun,
+      },
+    },
+    ...input.lost.map((l, i) => ({
+      ...base(i + 1, "version.approval-lost", l.step, l.number),
+      actor: { kind: "component", id: "studio" },
+      payload: {
+        step: l.step,
+        number: l.number,
+        reopenedStep: input.step,
+        approvals: [{ person: "ana", roles: ["engineering"] }],
+      },
+    })),
+  ];
+}
+
 /** A finished `change` flow run with an approved spec and plan. */
 export const approvedChange = (artifact: string, flowRun = `fr-${artifact}`) =>
   studioFlowFacts({

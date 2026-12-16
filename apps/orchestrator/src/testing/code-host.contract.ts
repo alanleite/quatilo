@@ -85,6 +85,89 @@ export function codeHostContract(
       }
     });
 
+    test("a squash merge's commit title is the pull request's title and number; other methods send none", async () => {
+      const h = await setup();
+      const squashed = h.control.open(apiRepository, {
+        branch,
+        base: "main",
+        head: "squash-head",
+        title: "fix: Payment fails on Safari",
+      });
+      expect(
+        kept(
+          await h.host.merge(apiRepository, squashed, "squash-head", {
+            base: "main",
+            method: "squash",
+          }),
+        ),
+      ).toMatchObject({ merged: expect.any(String) });
+      expect(h.control.merges().at(-1)).toMatchObject({
+        number: squashed,
+        method: "squash",
+        commitTitle: `fix: Payment fails on Safari (#${squashed})`,
+      });
+      const merged = h.control.open(apiRepository, {
+        branch: "quatilo/art-host-merge",
+        base: "main",
+        head: "merge-head",
+        title: "feat: Something",
+      });
+      await h.host.merge(apiRepository, merged, "merge-head", {
+        base: "main",
+        method: "merge",
+      });
+      expect(h.control.merges().at(-1)?.commitTitle).toBeUndefined();
+    });
+
+    test("closing comments and closes; deleting the branch twice succeeds; a merged pull request is not closed", async () => {
+      const h = await setup();
+      const number = h.control.open(apiRepository, {
+        branch,
+        base: "main",
+        head: "c1",
+      });
+      expect(
+        kept(
+          await h.host.closePullRequest(
+            apiRepository,
+            number,
+            "Closed by Quatilo.",
+          ),
+        ),
+      ).toEqual({ closed: true, commentProblem: null });
+      expect(h.control.pull(apiRepository, number)).toMatchObject({
+        state: "closed",
+        comments: ["Closed by Quatilo."],
+      });
+      expect(await h.host.findOpen(apiRepository, branch, "main")).toBeNull();
+      expect(h.control.hasBranch(apiRepository, branch)).toBe(true);
+      expect(kept(await h.host.deleteBranch(apiRepository, branch))).toBe(
+        "deleted",
+      );
+      expect(h.control.hasBranch(apiRepository, branch)).toBe(false);
+      expect(kept(await h.host.deleteBranch(apiRepository, branch))).toBe(
+        "deleted",
+      );
+      const merged = h.control.open(apiRepository, {
+        branch: "quatilo/art-host-merged",
+        base: "main",
+        head: "m1",
+      });
+      await h.host.merge(apiRepository, merged, "m1");
+      expect(
+        kept(await h.host.closePullRequest(apiRepository, merged, "no")),
+      ).toEqual({ refused: expect.any(String) });
+      expect(h.control.pull(apiRepository, merged)?.state).toBe("merged");
+      h.control.setDown(true);
+      expect(
+        kept(await h.host.closePullRequest(apiRepository, number, "again")),
+      ).toEqual({ unreachable: expect.any(String) });
+      expect(kept(await h.host.deleteBranch(apiRepository, branch))).toEqual({
+        unreachable: expect.any(String),
+      });
+      h.control.setDown(false);
+    });
+
     test("discovery finds open and previously merged pulls, but not closed pulls", async () => {
       const h = await setup();
       expect(await h.host.discover(apiRepository, branch, "main")).toBeNull();

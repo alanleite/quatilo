@@ -31,6 +31,7 @@ import {
 import { valueText } from "../../../domain/fields.ts";
 import type { Navigation } from "../../../domain/navigation.ts";
 import { refusalText } from "../../../domain/refusal.ts";
+import { reopenedFrom, runTag, supersededBy } from "../../../domain/reopen.ts";
 import type { Route } from "../../../domain/route.ts";
 import { writingBanner } from "../../../domain/step-page.ts";
 import { useFollow } from "../follow-hook.ts";
@@ -49,6 +50,7 @@ import { StartFlow } from "./Artifacts.tsx";
 import { LibraryPanel } from "./Library.tsx";
 import { LaunchLinks } from "./Launch.tsx";
 import { useLoad } from "./load.ts";
+import { ReopenHistory } from "./Reopen.tsx";
 
 export function ArtifactView({
   artifact,
@@ -108,32 +110,62 @@ export function ArtifactView({
         {runs.length === 0 ? (
           <p className="app-empty">No flow run yet.</p>
         ) : (
-          runs.map((run) => (
-            <section key={run.id} className="cz-card">
-              <h2 className="cz-card__heading">
-                {run.flow.name}{" "}
-                <Tag
-                  tone={run.state === "finished" ? "green" : "purple"}
-                  label={run.state === "finished" ? "Finished" : "Going"}
+          runs.map((run) => {
+            const tag = runTag(run);
+            const replaced = supersededBy(run, artifact);
+            const from = reopenedFrom(run, artifact);
+            return (
+              <section key={run.id} className="cz-card">
+                <h2 className="cz-card__heading">
+                  {run.flow.name} <Tag tone={tag.tone} label={tag.label} />
+                </h2>
+                <p>
+                  Flow run {run.ordinal}, started by {run.startedBy} on{" "}
+                  {moment(run.startedAt)} UTC
+                  {run.finishedAt
+                    ? `, finished ${moment(run.finishedAt)} UTC`
+                    : ""}
+                  .
+                </p>
+                {from === null ? null : (
+                  <div className="app-reopened">
+                    <p>
+                      <strong>{from.text}:</strong>
+                    </p>
+                    <p className="app-reopened__reason">{from.reason}</p>
+                  </div>
+                )}
+                {replaced === null ? null : (
+                  <p className="app-note">
+                    {replaced.text}{" "}
+                    {replaced.open === null ? null : (
+                      <button
+                        type="button"
+                        className="app-link"
+                        onClick={() =>
+                          replaced.open &&
+                          go({
+                            screen: "step",
+                            flowRun: replaced.open.flowRun,
+                            step: replaced.open.step,
+                          })
+                        }
+                      >
+                        {replaced.open.label}
+                      </button>
+                    )}
+                  </p>
+                )}
+                <StepNav
+                  heading="Steps"
+                  steps={stepNav(run, "").map((s) => ({ ...s }))}
+                  onSelect={(step) =>
+                    go({ screen: "step", flowRun: run.id, step })
+                  }
                 />
-              </h2>
-              <p>
-                Flow run {run.ordinal}, started by {run.startedBy} on{" "}
-                {moment(run.startedAt)} UTC
-                {run.finishedAt
-                  ? `, finished ${moment(run.finishedAt)} UTC`
-                  : ""}
-                .
-              </p>
-              <StepNav
-                heading="Steps"
-                steps={stepNav(run, "").map((s) => ({ ...s }))}
-                onSelect={(step) =>
-                  go({ screen: "step", flowRun: run.id, step })
-                }
-              />
-            </section>
-          ))
+              </section>
+            );
+          })
         )}
         {flows === null ? null : (
           <StartFlow
@@ -151,6 +183,7 @@ export function ArtifactView({
 const journeyTone: Readonly<Record<JourneyEntry["state"]["kind"], TagTone>> = {
   finished: "green",
   running: "purple",
+  superseded: "neutral",
   "can-start": "blue",
   blocked: "neutral",
   waiting: "neutral",
@@ -160,6 +193,7 @@ const journeyTone: Readonly<Record<JourneyEntry["state"]["kind"], TagTone>> = {
 const journeyLabel: Readonly<Record<JourneyEntry["state"]["kind"], string>> = {
   finished: "Finished",
   running: "Running",
+  superseded: "Superseded",
   "can-start": "Can start",
   blocked: "Blocked",
   waiting: "Waiting",
@@ -425,6 +459,7 @@ export function JourneyView({
           </ol>
         </>
       ) : null}
+      <ReopenHistory artifact={artifact} go={go} />
       {running !== null && current !== null ? (
         <section className="cz-card app-latest">
           <h2 className="cz-card__heading">

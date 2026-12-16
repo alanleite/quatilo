@@ -40,6 +40,12 @@ import {
 } from "../../../domain/fields.ts";
 import type { PathRule } from "../../../domain/navigation.ts";
 import { refusalText } from "../../../domain/refusal.ts";
+import {
+  type ReopenForm,
+  reopenClosed,
+  stepReopenOffer,
+  supersededNotice,
+} from "../../../domain/reopen.ts";
 import type { Route } from "../../../domain/route.ts";
 import {
   isPlanRefused,
@@ -63,6 +69,7 @@ import { Writing } from "../writing.tsx";
 import { ChangeNav } from "./ArtifactEvents.tsx";
 import { GenerationFiles } from "./GenerationFiles.tsx";
 import { useLoad } from "./load.ts";
+import { type OnReopen, ReopenPanel, SupersededBanner } from "./Reopen.tsx";
 import {
   useVersionFiles,
   VersionFiles as RolloutFiles,
@@ -98,6 +105,8 @@ export type StepHandlers = Readonly<{
   go: (route: Route) => void;
   /** Downloads a file of the shown version, when the screen can. */
   download?: (path: string) => void;
+  /** Reopens the step with a reason (specs/110-reopen-step), when the screen can. */
+  reopen?: OnReopen;
 }>;
 
 const plural = (count: number, word: string) =>
@@ -441,6 +450,7 @@ export function StepView({
   on,
   cycle = null,
   versionFiles = null,
+  reopenForm = reopenClosed,
 }: {
   step: Step;
   run: FlowRun | null;
@@ -454,6 +464,8 @@ export function StepView({
   versionFiles?:
     | readonly Readonly<{ path: string; content: string | null }>[]
     | null;
+  /** The reopen form as it starts, so a test can render it open. */
+  reopenForm?: ReopenForm;
 }) {
   const readOnly = page.fields.filter((f) => f.readOnly);
   const inputs = page.fields.filter((f) => !f.readOnly && !f.added);
@@ -618,11 +630,20 @@ export function StepView({
           <span>{cycle.meter.text}</span>
         </div>
       ) : null}
+      <SupersededBanner
+        notice={supersededNotice(run, step.step.id)}
+        go={on.go}
+      />
       {page.banner ? (
         <div className="app-notice">
           <Banner page={page} on={on} />
         </div>
       ) : null}
+      <ReopenPanel
+        offer={stepReopenOffer(step)}
+        onReopen={on.reopen}
+        initial={reopenForm}
+      />
       {error ? (
         <div className="app-notice">
           <FeedbackMessage title="Not done" text={error} />
@@ -981,6 +1002,18 @@ export function StepScreen({
             saveFile(answer, path.split("/").at(-1) ?? path);
           }
         });
+    },
+    reopen: async (reason) => {
+      const answer = await api.reopenStep(
+        session.token,
+        flowRun,
+        stepId,
+        reason,
+      );
+      if (isApiRefusal(answer)) return answer;
+      setError(null);
+      go({ screen: "step", flowRun: answer.flowRun, step: stepId });
+      return null;
     },
     retry: () => {
       setBusy(true);

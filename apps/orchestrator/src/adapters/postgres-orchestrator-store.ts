@@ -29,6 +29,10 @@ const runSchema = z.strictObject({
     name: text,
     rollout: z.strictObject({ flow: text, step: text }).optional(),
     restartRoles: z.array(text),
+    /** Absent on executions without title prefixes and on runs stored before them. */
+    pullRequest: z
+      .strictObject({ titlePrefixes: z.record(text, text) })
+      .optional(),
     steps: z.array(
       z.union([
         z.strictObject({

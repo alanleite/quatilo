@@ -14,6 +14,7 @@ import {
 } from "./approval.ts";
 import { type Event, runFact } from "./facts.ts";
 import type { Need, StepOutcome } from "./outcome.ts";
+import { type PullRequestContext, pullRequestText } from "./pull-request.ts";
 import { sessionRunEvent } from "./request.ts";
 import {
   branchOf,
@@ -273,6 +274,16 @@ export type DispatchChecks = Readonly<{
   models: SessionModels | Readonly<{ problems: readonly string[] }> | null;
   /** The workspace's problems for this execution, checked at the run's start and the merge step's. */
   setup: readonly string[];
+  /**
+   * What a session step's `code.pullRequest` is composed from; without it
+   * the work item carries none (specs/110-reopen-step).
+   */
+  pullRequest?: PullRequestContext;
+  /**
+   * Whether a reopening started the run's flow run, so its first session
+   * step prepares the branch from scratch (specs/110-reopen-step).
+   */
+  reopened?: boolean;
 }>;
 
 /** Whether the setup must be checked before dispatching the run's current step. */
@@ -302,11 +313,13 @@ function newStart(
 
 /**
  * How a session step with nothing carried prepares the branch: a run
- * started again from scratch starts its first session step from the base,
- * discarding what the branch holds; every other start continues it.
+ * started again from scratch, or a run started by the end of a flow run a
+ * reopening started (`reopened`), starts its first session step from the
+ * base, discarding what the branch holds; every other start continues it.
  */
-export const firstPrepare = (run: ExecutionRun): Prepare =>
-  run.cause.kind === "restart" && !run.starts.some((s) => s.workItem !== null)
+export const firstPrepare = (run: ExecutionRun, reopened = false): Prepare =>
+  (run.cause.kind === "restart" || reopened) &&
+  !run.starts.some((s) => s.workItem !== null)
     ? "from-scratch"
     : "continue";
 
@@ -399,7 +412,8 @@ export function dispatch(
       ctx,
     );
   const workItem = ctx.take();
-  const prepare: Prepare = run.carried?.prepare ?? firstPrepare(run);
+  const prepare: Prepare =
+    run.carried?.prepare ?? firstPrepare(run, checks.reopened === true);
   const start = newStart(run, step, workItem, prepare, ctx.now);
   const next: ExecutionRun = {
     ...run,
@@ -430,6 +444,19 @@ export function dispatch(
         workItem,
         time: ctx.now,
         causedBy,
+        ...(checks.pullRequest === undefined
+          ? {}
+          : {
+              pullRequest: pullRequestText({
+                artifact: run.artifact,
+                context: checks.pullRequest,
+                prefixes: run.execution.pullRequest?.titlePrefixes ?? {},
+                versions,
+                executionRun: run.id,
+                step: step.id,
+                attempt: start.start,
+              }),
+            }),
       }),
     ],
   };

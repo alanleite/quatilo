@@ -20,11 +20,17 @@ import {
 const versions = [
   {
     name: "change-spec",
+    flow: "change",
+    step: "spec",
+    flowRun: "fr-change",
     version: 1,
     files: [{ path: "fields.json", hash: hashOf(1) }],
   },
   {
     name: "change-plan",
+    flow: "change",
+    step: "plan",
+    flowRun: "fr-change",
     version: 2,
     files: [{ path: "fields.json", hash: hashOf(2) }],
   },
@@ -92,7 +98,13 @@ describe("starting and dispatching (FR-006, FR-009)", () => {
       branch: "quatilo/art-1",
       prepare: "continue",
     });
-    expect(work.payload.versions).toEqual(versions);
+    expect(work.payload.versions).toEqual(
+      versions.map((v) => ({
+        name: v.name,
+        version: v.version,
+        files: v.files,
+      })),
+    );
     expect(work.payload.session).toMatchObject({
       skill: "implement-plan",
       model: "openrouter/vendor/model-a",

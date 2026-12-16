@@ -780,7 +780,15 @@ describe("run-step end to end, with scripted model responses", () => {
           "Run `sh /run/workspace/scripts/write-output.sh && sh /run/workspace/scripts/edit-repos.sh && sh /run/workspace/scripts/probe.sh` with the bash tool in one call, then reply done.",
       },
     });
-    const c = codeSetup(p);
+    const c = codeSetup(p, {
+      code: {
+        pullRequest: {
+          title: "feat: Edit the shop",
+          links: "- [Artifact art-1](https://studio.example/#/artifacts/art-1)",
+          footer: "Execution run exec-1, step implement, attempt 1.",
+        },
+      },
+    });
     try {
       const ended = await run(c.args(["--keep"]));
       const result = readJson(p.out);
@@ -799,6 +807,7 @@ describe("run-step end to end, with scripted model responses", () => {
         "images/flow.txt",
         "outcome.json",
         "probe.json",
+        "pull-request.json",
         "spec.md",
       ]);
       for (const f of output.files)
@@ -878,6 +887,28 @@ describe("run-step end to end, with scripted model responses", () => {
       expect(c.standIn.pulls("acme", "shop")).toEqual([
         { number: 1, head: c.branch, base: "main" },
       ]);
+      // Its title is the request's, its description the session's summary,
+      // the links, the session's checks and the footer (spec 110).
+      expect(c.standIn.text("acme", "shop", 1)).toEqual({
+        title: "feat: Edit the shop",
+        body: [
+          "## Summary",
+          "",
+          "Adds `edited.txt` to the web service.",
+          "",
+          "## Approved work",
+          "",
+          "- [Artifact art-1](https://studio.example/#/artifacts/art-1)",
+          "",
+          "## Checks",
+          "",
+          "- sh edit-repos.sh: exit 0",
+          "",
+          "---",
+          "",
+          "Execution run exec-1, step implement, attempt 1.",
+        ].join("\n"),
+      });
       for (const r of c.standIn.requests())
         expect(r.authorization).toBe(`Bearer ${e2eToken}`);
       expect(result.code).toEqual({

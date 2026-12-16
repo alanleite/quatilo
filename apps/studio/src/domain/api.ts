@@ -84,6 +84,7 @@ export type Operation =
       selectionRevision?: number;
     }>
   | Readonly<{ op: "retry"; flowRun: string; step: string }>
+  | Readonly<{ op: "reopen"; flowRun: string; step: string; reason: string }>
   | Readonly<{
       op: "restart";
       artifact: string;
@@ -168,6 +169,16 @@ const bodies = {
     note: z.string().max(10_000).nullable().optional(),
   }),
   resolve: z.strictObject({ note: z.string().min(1).max(10_000) }),
+  reopen: z.strictObject({
+    reason: z
+      .string()
+      .refine(storageString)
+      .refine((value) => value.trim().length > 0, "must not be blank")
+      .refine(
+        (value) => value.trim().length <= 10_000,
+        "must have at most 10000 characters",
+      ),
+  }),
   launchDecision: z.strictObject({
     request: uuid,
     action: launchChoice,
@@ -250,6 +261,7 @@ export const routes = [
   { method: "POST", path: "/flow-runs/{flowRun}/steps/{step}/comments" },
   { method: "POST", path: "/flow-runs/{flowRun}/steps/{step}/reactions" },
   { method: "POST", path: "/flow-runs/{flowRun}/steps/{step}/retry" },
+  { method: "POST", path: "/flow-runs/{flowRun}/steps/{step}/reopen" },
 ] as const;
 
 export type Route = (typeof routes)[number];
@@ -509,6 +521,12 @@ export function route(request: Request): Operation | Refusal {
     }
     case "POST /flow-runs/{flowRun}/steps/{step}/retry":
       return { op: "retry", ...at };
+    case "POST /flow-runs/{flowRun}/steps/{step}/reopen": {
+      const input = body("reopen", request.body);
+      return isRefusalValue(input)
+        ? input
+        : { op: "reopen", ...at, reason: input.reason.trim() };
+    }
   }
   return notFound;
 }
@@ -558,6 +576,10 @@ export const statusOf: Readonly<Record<RefusalCode, number>> = {
   "artifact-archived": 409,
   "artifact-busy": 409,
   "artifact-not-archived": 409,
+  "flow-run-superseded": 409,
+  "flow-run-not-newest": 409,
+  "step-not-finished": 409,
+  "artifact-frozen": 409,
 };
 
 /** A refusal as the API answers it. */

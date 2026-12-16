@@ -42,6 +42,13 @@ const sentences: Readonly<Record<string, string>> = {
   "artifact-not-archived": "This artifact is not archived.",
   "artifact-busy":
     "Work or processing remains on this artifact. Wait until it finishes before archiving.",
+  "flow-run-superseded":
+    "This flow run was superseded by a reopening; it no longer changes. Open the newer run.",
+  "flow-run-not-newest":
+    "Only a step of the artifact's newest flow run can be reopened.",
+  "step-not-finished": "Only a finished step can be reopened.",
+  "artifact-frozen":
+    "A pull request of this artifact merged, so the artifact is frozen; a further change is a new artifact.",
 };
 
 /**

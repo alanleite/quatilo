@@ -1,6 +1,6 @@
 import { isEmpty } from "./catalog.ts";
 import type { ListFilters, ListPosition } from "./list-cursor.ts";
-import type { StepState } from "./run.ts";
+import type { FlowRunState, StepState } from "./run.ts";
 
 export function actionAvailable(
   fields: readonly Readonly<{
@@ -45,7 +45,7 @@ export type ArtifactSummary = Readonly<{
   flowRun: Readonly<{
     id: string;
     flow: Readonly<{ id: string; name: string; version: number }>;
-    state: "running" | "finished";
+    state: FlowRunState;
     step: Readonly<{
       id: string;
       name: string;

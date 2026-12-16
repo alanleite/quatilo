@@ -8,6 +8,7 @@ import type { Library } from "./library.ts";
 import { artifactFlows } from "./requires.ts";
 import { finishedContent } from "./round.ts";
 import { progress } from "./rule.ts";
+import type { ReopenOption } from "./reopen.ts";
 import type { Artifact, Comment, FlowRun, Reaction, Version } from "./run.ts";
 
 const fieldView = (f: Field) => ({
@@ -29,7 +30,14 @@ const generationFilesView = (v: Version) =>
     mediaType,
   })) ?? null;
 
-export function artifactView(artifact: Artifact) {
+/**
+ * The artifact as everyone reads it; `reopen` gives whether the caller may
+ * reopen a step, asked only for the finished steps of the newest flow run.
+ */
+export function artifactView(
+  artifact: Artifact,
+  reopen?: (run: FlowRun, stepIndex: number) => ReopenOption | undefined,
+) {
   return {
     id: artifact.id,
     title: artifact.title,
@@ -48,12 +56,29 @@ export function artifactView(artifact: Artifact) {
       startedBy: run.startedBy,
       startedAt: run.startedAt,
       finishedAt: run.finishedAt,
-      steps: run.flow.steps.map((step, index) => ({
-        id: step.id,
-        name: step.name,
-        state: run.steps[index]?.state,
-        version: run.steps[index]?.currentVersion ?? null,
-      })),
+      reopened:
+        run.reopened === null
+          ? null
+          : {
+              flowRun: run.reopened.flowRun,
+              step: run.flow.steps[run.reopened.step]?.id ?? "",
+              reason: run.reopened.reason,
+              by: run.startedBy,
+              at: run.startedAt,
+            },
+      supersededBy:
+        artifact.runs.find((other) => other.reopened?.flowRun === run.id)?.id ??
+        null,
+      steps: run.flow.steps.map((step, index) => {
+        const option = reopen?.(run, index);
+        return {
+          id: step.id,
+          name: step.name,
+          state: run.steps[index]?.state,
+          version: run.steps[index]?.currentVersion ?? null,
+          ...(option === undefined ? {} : { reopen: option }),
+        };
+      }),
     })),
   };
 }
@@ -77,7 +102,8 @@ export type Action =
   | "comment"
   | "approve"
   | "request-revision"
-  | "retry";
+  | "retry"
+  | "reopen";
 
 /** A step as `person` reads it; undefined when the run has no such step. */
 export function stepView(
@@ -86,6 +112,7 @@ export function stepView(
   person: string,
   callerRoles?: readonly string[],
   library: Library = { files: [], revision: 0 },
+  reopen?: ReopenOption,
 ) {
   const index = run.flow.steps.findIndex((s) => s.id === stepId);
   const step = run.flow.steps[index];
@@ -99,7 +126,8 @@ export function stepView(
   const current = run.versions.find(
     (v) => v.stepIndex === index && v.number === number,
   );
-  const open = row.state === "open";
+  const superseded = run.state === "superseded";
+  const open = row.state === "open" && !superseded;
   const own = (field: string) =>
     run.inputs.find(
       (i) =>
@@ -153,13 +181,16 @@ export function stepView(
                 : ["request-revision" as const]),
             ]),
       ]
-    : row.state === "failed"
+    : row.state === "failed" && !superseded
       ? ["retry"]
-      : [];
+      : reopen?.canReopen === true
+        ? ["reopen"]
+        : [];
   const finishedStep = finished ? finishedContent(run, index) : undefined;
   return {
     artifact: run.artifact,
     flowRun: run.id,
+    flowRunState: run.state,
     selectionRevision,
     consideredFiles: library.files
       .filter((file) =>
@@ -176,7 +207,7 @@ export function stepView(
       skills: { ...step.skills },
     },
     current:
-      current === undefined || finished
+      current === undefined || finished || row.state === "waiting"
         ? null
         : {
             number: current.number,
@@ -218,7 +249,11 @@ export function stepView(
     },
     ...(callerRoles === undefined ? {} : { callerRoles: [...callerRoles] }),
     history: run.versions
-      .filter((v) => v.stepIndex === index && (finished || v.number !== number))
+      .filter(
+        (v) =>
+          v.stepIndex === index &&
+          (finished || row.state === "waiting" || v.number !== number),
+      )
       .toSorted((a, b) => a.number - b.number)
       .map((v) => ({
         number: v.number,
@@ -246,6 +281,7 @@ export function stepView(
             generationFiles: generationFilesView(finishedStep.version),
             approvals: finishedStep.approvals,
           },
+    ...(reopen === undefined ? {} : { reopen }),
     actions,
   };
 }

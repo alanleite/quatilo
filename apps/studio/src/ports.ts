@@ -10,6 +10,7 @@ import type { FlowFile, WorkspaceFile, WorkspaceText } from "./domain/flow.ts";
 import type { ListBatch, ListCandidate } from "./domain/list.ts";
 import type { LibraryAction, LibraryOperation } from "./domain/library.ts";
 import type { Artifact, Change } from "./domain/run.ts";
+import type { ExecutionHold } from "./domain/reopen.ts";
 import type { TeamFile } from "./domain/workspace.ts";
 
 export type StudioStore<Tx> = Readonly<{
@@ -24,6 +25,8 @@ export type StudioStore<Tx> = Readonly<{
   /** Reads an artifact with every flow run as one state, holding off writers until the transaction ends, and locking its row for a write when `lock`; null when there is none. */
   loadArtifact: (tx: Tx, id: string, lock: boolean) => Promise<Artifact | null>;
   hasOngoingWork: (tx: Tx, artifact: string) => Promise<boolean>;
+  /** What the artifact's facts, and those the Orchestrator has not read yet, say of its executions (specs/110-reopen-step). */
+  executionHold: (tx: Tx, artifact: string) => Promise<ExecutionHold>;
   storeContent: (tx: Tx, bytes: Uint8Array) => Promise<string>;
   libraryActions: (
     tx: Tx,

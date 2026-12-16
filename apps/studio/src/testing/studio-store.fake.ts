@@ -2,6 +2,7 @@
 // with the domain's `applyChanges`, as the adapter applies them in SQL.
 import { writeFakeContentInTransaction } from "@quatilo/content-store/testing";
 import { hasArchiveBlockers } from "../domain/archive.ts";
+import { executionHold } from "../domain/reopen.ts";
 import { launchesOf } from "../domain/launch.ts";
 import { actionAvailable } from "../domain/list.ts";
 import { executionRunsOf } from "../domain/restart.ts";
@@ -75,6 +76,16 @@ export function createFakeStudioStore(db: FakeDatabase): StudioStore<FakeTx> {
         pending("studio"),
         pending("studio-artifact-events"),
         pending("orchestrator"),
+      );
+    },
+    async executionHold(tx, artifact) {
+      return executionHold(
+        tx.state.facts.filter((fact) => fact.artifact === artifact),
+        tx.state.facts.filter(
+          (fact, index) =>
+            fact.artifact === artifact &&
+            index + 1 > (tx.state.readerPositions.get("orchestrator") ?? 0),
+        ),
       );
     },
     async listArtifacts(tx, archived) {

@@ -1,7 +1,14 @@
 // Recorded answers of the Studio API, shaped like the example idea flow, for
 // the domain's tests and the page's render tests. Data only: the app's code
 // knows none of these names.
-import type { Artifact, Field, Flows, Step } from "../domain/api.ts";
+import type {
+  Artifact,
+  ArtifactEvent,
+  Field,
+  Flows,
+  ReopenOption,
+  Step,
+} from "../domain/api.ts";
 
 export const artifactId = "3f2a1c9e-0000-4000-8000-000000000001";
 export const flowRunId = "7b1d0e44-0000-4000-8000-000000000002";
@@ -421,6 +428,183 @@ export const finishedStep = (): Step => ({
   },
   actions: [],
 });
+
+/**
+ * The artifact after bea reopened Shape the idea (specs/110-reopen-step):
+ * flow run 1 is superseded, flow run 2 started again from that step, with
+ * Describe the idea carried over and reopenable.
+ */
+export const reopenedArtifactId = "4d4d4d4d-0000-4000-8000-000000000004";
+export const supersededRunId = "7b1d0e44-0000-4000-8000-000000000011";
+export const reopenedRunId = "7b1d0e44-0000-4000-8000-000000000012";
+export const reopenReason =
+  "The partner changed: we talk to two banks now.\nCheck the installment limits again.";
+
+export const reopenedArtifact: Artifact = {
+  ...ideaArtifact,
+  id: reopenedArtifactId,
+  title: "Installments by Pix",
+  flowRuns: [
+    {
+      id: supersededRunId,
+      ordinal: 1,
+      flow: { id: "idea", name: "Idea", version: 1 },
+      state: "superseded",
+      startedBy: "ana",
+      startedAt: "2026-12-08T14:00:00.000Z",
+      finishedAt: "2026-12-08T15:00:00.000Z",
+      reopened: null,
+      supersededBy: reopenedRunId,
+      steps: [
+        {
+          id: "describe",
+          name: "Describe the idea",
+          state: "finished",
+          version: 1,
+        },
+        {
+          id: "shape",
+          name: "Shape the idea",
+          state: "finished",
+          version: 2,
+        },
+      ],
+    },
+    {
+      id: reopenedRunId,
+      ordinal: 2,
+      flow: { id: "idea", name: "Idea", version: 1 },
+      state: "running",
+      startedBy: "bea",
+      startedAt: "2026-12-09T10:00:00.000Z",
+      finishedAt: null,
+      reopened: {
+        flowRun: supersededRunId,
+        step: "shape",
+        reason: reopenReason,
+        by: "bea",
+        at: "2026-12-09T10:00:00.000Z",
+      },
+      supersededBy: null,
+      steps: [
+        {
+          id: "describe",
+          name: "Describe the idea",
+          state: "finished",
+          version: 1,
+          reopen: { canReopen: true },
+        },
+        { id: "shape", name: "Shape the idea", state: "open", version: 3 },
+      ],
+    },
+  ],
+};
+
+/** Why a finished step cannot be reopened, as Studio words it. */
+export const reopenRefusals = {
+  "artifact-frozen": {
+    canReopen: false,
+    reason: {
+      code: "artifact-frozen",
+      message:
+        "a pull request of the artifact merged, so the artifact is frozen; a further change is a new artifact",
+    },
+  },
+  "execution-run-going": {
+    canReopen: false,
+    reason: {
+      code: "execution-run-going",
+      message: "an execution run of the artifact is still going",
+    },
+  },
+  "role-required": {
+    canReopen: false,
+    reason: {
+      code: "role-required",
+      message:
+        "ana holds none of the roles the flow idea names under reopen: engineering",
+    },
+  },
+} as const satisfies Readonly<Record<string, ReopenOption>>;
+
+/** The finished first step of the newest run, which the caller may reopen, or why not. */
+export const reopenableStep = (
+  reopen: ReopenOption = { canReopen: true },
+): Step => ({
+  ...finishedStep(),
+  artifact: reopenedArtifactId,
+  flowRun: reopenedRunId,
+  actions: reopen.canReopen ? ["reopen"] : [],
+  reopen,
+});
+
+/** The same step in the superseded run: no `reopen` and no action. */
+export const supersededStep = (): Step => ({
+  ...finishedStep(),
+  artifact: reopenedArtifactId,
+  flowRun: supersededRunId,
+  actions: [],
+});
+
+/** The activity a reopening records: who reopened, the approvals lost, the new run, and the closed pull request. */
+export const reopenEvents: readonly ArtifactEvent[] = [
+  {
+    position: "40",
+    type: "step.reopened",
+    time: "2026-12-09T10:00:00.000Z",
+    artifact: reopenedArtifactId,
+    flowRun: supersededRunId,
+    person: "bea",
+    step: "shape",
+    number: 2,
+    newFlowRun: reopenedRunId,
+  },
+  {
+    position: "41",
+    type: "version.approval-lost",
+    time: "2026-12-09T10:00:00.000Z",
+    artifact: reopenedArtifactId,
+    flowRun: supersededRunId,
+    step: "shape",
+    number: 2,
+    reopenedStep: "shape",
+    approvals: [
+      { person: "ana", roles: ["product"] },
+      { person: "bea", roles: ["engineering"] },
+    ],
+  },
+  {
+    position: "42",
+    type: "flow-run.started",
+    time: "2026-12-09T10:00:00.000Z",
+    artifact: reopenedArtifactId,
+    flowRun: reopenedRunId,
+    person: "bea",
+    flow: { id: "idea", name: "Idea", version: 1 },
+  },
+  {
+    position: "43",
+    type: "pull-request.closed",
+    time: "2026-12-09T10:00:05.000Z",
+    artifact: reopenedArtifactId,
+    executionRun: "e1e1e1e1-0000-4000-8000-000000000013",
+    service: "api",
+    repository: "acme/api",
+    number: 12,
+    url: "https://github.com/acme/api/pull/12",
+    branchDeleted: true,
+  },
+  {
+    position: "44",
+    type: "version.approved",
+    time: "2026-12-09T11:00:00.000Z",
+    artifact: reopenedArtifactId,
+    flowRun: reopenedRunId,
+    person: "ana",
+    step: "shape",
+    number: 3,
+  },
+];
 
 /** A step that waits for the previous one. */
 export const waitingStep = (): Step => ({

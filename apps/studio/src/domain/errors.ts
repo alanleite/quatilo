@@ -36,7 +36,11 @@ export type RefusalCode =
   | "restart-mode-unavailable"
   | "artifact-archived"
   | "artifact-busy"
-  | "artifact-not-archived";
+  | "artifact-not-archived"
+  | "flow-run-superseded"
+  | "flow-run-not-newest"
+  | "step-not-finished"
+  | "artifact-frozen";
 
 export type Refusal = Readonly<{
   kind: "refusal";

@@ -287,6 +287,15 @@ describe("a listener starts an execution run (US1, FR-005, FR-006)", () => {
     expect(work[0]?.payload.code).toEqual({
       branch: "quatilo/art-1",
       prepare: "continue",
+      pullRequest: {
+        title: "Artifact art-1",
+        links: [
+          "- Artifact: Artifact art-1 (art-1)",
+          "- change / spec, version 1 (flow run fr-art-1)",
+          "- change / plan, version 1 (flow run fr-art-1)",
+        ].join("\n"),
+        footer: `Quatilo execution run ${run.id}, step implement, attempt 1`,
+      },
     });
   });
 

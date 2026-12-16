@@ -82,6 +82,7 @@ const flowSchema = z.strictObject({
   requires: z.array(stepId).optional(),
   title: z.strictObject({ step: stepId, field: safeName }).optional(),
   tags: z.array(tag).min(1).optional(),
+  reopen: z.strictObject({ roles: z.array(safeName) }).optional(),
   steps: z.array(stepSchema).min(1),
 });
 
@@ -127,6 +128,8 @@ export type Flow = Readonly<{
   title?: Readonly<{ step: string; field: string }>;
   /** The tags the flow applies to the artifact when a run of it starts. */
   tags?: readonly string[];
+  /** The roles that may reopen a finished step of a run of this flow; nobody may without it. */
+  reopen?: Readonly<{ roles: readonly string[] }>;
   steps: readonly StepDecl[];
 }>;
 
@@ -156,6 +159,9 @@ export function parseFlow(raw: unknown, catalog: Catalog): Flow | Problems {
       (id) => `requires: the flow id ${id} is repeated`,
     ),
     ...repeated(flow.tags ?? []).map((t) => `tags: the tag ${t} is repeated`),
+    ...repeated(flow.reopen?.roles ?? []).map(
+      (role) => `reopen.roles: the role ${role} is repeated`,
+    ),
     ...repeated(flow.steps.map((s) => s.id)).map(
       (id) => `steps: the step id ${id} is repeated`,
     ),
@@ -218,6 +224,7 @@ export function parseFlow(raw: unknown, catalog: Catalog): Flow | Problems {
     requires: flow.requires ?? [],
     ...(flow.title === undefined ? {} : { title: flow.title }),
     ...(flow.tags === undefined ? {} : { tags: flow.tags }),
+    ...(flow.reopen === undefined ? {} : { reopen: flow.reopen }),
     steps: flow.steps.map((step) => ({
       id: step.id,
       name: step.name,

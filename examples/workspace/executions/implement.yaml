@@ -6,6 +6,12 @@ name: Implement the approved plan
 rollout: { flow: change, step: spec }
 restart:
   roles: [engineering]
+# The title of the pull requests: the artifact's title after the prefix of
+# the first of its sorted tags named here, such as "feat: Add CSV export".
+pullRequest:
+  titlePrefixes:
+    feature: "feat:"
+    hotfix: "fix:"
 steps:
   - id: implement
     session:

@@ -40,7 +40,9 @@ type CodeHost = {
 | `discover` | `GET /repos/{o}/{r}/pulls?state=all&head={o}:{branch}&base={base}`, then `read` for an open pull request |
 | `read` | `GET /repos/{o}/{r}/pulls/{n}`; GraphQL `reviewDecision` and `headRefOid`; `GET /repos/{o}/{r}/commits/{head}/status?per_page=100` |
 | `updateBranch` | `PUT /repos/{o}/{r}/pulls/{n}/update-branch` `{ expected_head_sha }`; 202 updated (the update may still be queued), 422 refused |
-| `merge` | `PUT /repos/{o}/{r}/pulls/{n}/merge` `{ sha }` with `merge_method` only for explicit policy; 200 merged with its `sha`, 405 refused, 409, rate limit, network failure or 5xx unknown |
+| `merge` | `PUT /repos/{o}/{r}/pulls/{n}/merge` `{ sha }` with `merge_method` only for explicit policy, and `commit_title` `<title> (#<n>)` for `squash` (spec 110); 200 merged with its `sha`, 405 refused, 409, rate limit, network failure or 5xx unknown |
+| `closePullRequest` (added by [spec 110](../../110-reopen-step/spec.md)) | `POST /repos/{o}/{r}/issues/{n}/comments` `{ body }`, then `PATCH /repos/{o}/{r}/pulls/{n}` `{ state: "closed" }`; a failed comment does not stop the close |
+| `deleteBranch` (added by spec 110) | `DELETE /repos/{o}/{r}/git/refs/heads/{branch}`; 204 deleted, 404 or 422 already gone |
 
 `behind` is `mergeable_state == "behind"`; `blocked` is any state other than `clean` or `behind`, or `draft: true`; `mergeCommit` is `merge_commit_sha` when `merged`; `mergeable` is false when `mergeable_state == "dirty"`. Thus unstable, unknown, null and unrecognized states wait; behind is updated before waiting and dirty follows the existing conflict path. A status is passed on `success`, failed on `failure` or `error`, pending on `pending`. When `total_count` is above the entries read, one pending check named `more checks than were read` is added.
 

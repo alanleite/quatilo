@@ -8,6 +8,7 @@ import type { Ran } from "@quatilo/contracts";
 import { postgresFactStore } from "@quatilo/fact-log";
 import type { Sql, TransactionSql } from "postgres";
 import { hasArchiveBlockers } from "../domain/archive.ts";
+import { executionHold } from "../domain/reopen.ts";
 import type { Json } from "../domain/catalog.ts";
 import type { Field } from "../domain/fields.ts";
 import type { Flow } from "../domain/flow.ts";
@@ -85,10 +86,14 @@ async function readArtifact(
       started_by: string;
       started_at: string;
       finished_at: string | null;
+      reopened_from: string | null;
+      reopened_step: number | null;
+      reopen_reason: string | null;
     }[]
   >`select id::text, ordinal, flow, state, current_step, started_by,
       ${tx.unsafe(iso("started_at"))} as started_at,
-      ${tx.unsafe(iso("finished_at"))} as finished_at
+      ${tx.unsafe(iso("finished_at"))} as finished_at,
+      reopened_from::text, reopened_step, reopen_reason
     from quatilo.flow_runs where artifact = ${row.id} order by ordinal`;
   const ids = runs.map((r) => r.id);
   const [
@@ -273,6 +278,16 @@ async function readArtifact(
       // A copy stored before flows had requirements has none.
       flow: { ...run.flow, requires: run.flow.requires ?? [] },
       state: run.state,
+      reopened:
+        run.reopened_from === null ||
+        run.reopened_step === null ||
+        run.reopen_reason === null
+          ? null
+          : {
+              flowRun: run.reopened_from,
+              step: run.reopened_step,
+              reason: run.reopen_reason,
+            },
       currentStep: run.current_step,
       startedBy: run.started_by,
       startedAt: run.started_at,
@@ -401,10 +416,12 @@ async function applyChange(tx: Tx, change: Change): Promise<void> {
       return;
     case "insert-flow-run":
       await tx`insert into quatilo.flow_runs
-        (id, artifact, ordinal, flow, state, current_step, started_by, started_at)
+        (id, artifact, ordinal, flow, state, current_step, started_by, started_at,
+          reopened_from, reopened_step, reopen_reason)
         values (${change.id}, ${change.artifact}, ${change.ordinal},
           ${tx.json(change.flow as never)}, 'running', 0, ${change.startedBy},
-          ${change.startedAt})`;
+          ${change.startedAt}, ${change.reopened?.flowRun ?? null},
+          ${change.reopened?.step ?? null}, ${change.reopened?.reason ?? null})`;
       await tx`insert into quatilo.steps ${tx(
         change.flow.steps.map((_, index) => ({
           flow_run: change.id,
@@ -614,6 +631,13 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
       return hasArchiveBlockers(artifact, work, facts, ...pending);
     },
 
+    async executionHold(tx, artifact) {
+      return executionHold(
+        await factStore.ofArtifact(tx, artifact),
+        await factStore.pending(tx, "orchestrator", artifact, []),
+      );
+    },
+
     async listArtifacts(tx, archived) {
       const rows = await tx`select ${tx.unsafe(artifactColumns)}
         from quatilo.artifacts where (archived_at is not null) = ${archived}
@@ -638,7 +662,7 @@ export function createPostgresStudioStore(sql: Sql): StudioStore<Tx> {
           archived_by: string | null;
           run_id: string | null;
           flow: Flow | null;
-          run_state: "running" | "finished" | null;
+          run_state: FlowRun["state"] | null;
           current_step: number | null;
           step_state: StepRow["state"] | null;
           current_version: number | null;

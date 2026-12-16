@@ -9,6 +9,7 @@ import {
   react,
   recordAttemptEnd,
   recordAttemptStart,
+  reopenStep,
   saveInput,
   startFlowRun,
 } from "../domain/decisions.ts";
@@ -1245,6 +1246,55 @@ export function studioStoreContract<Tx>(
         value: null,
         valueType: { schema: { type: "null" } },
       });
+    });
+
+    test("a reopening reads back as its changes describe it: the new run, its copies and the superseded run", async () => {
+      const h = await setup();
+      const { artifact, flowRun } = await story(h);
+      const reopened = ok(
+        reopenStep(
+          artifact,
+          {
+            flowRun,
+            step: "describe",
+            person: "bea",
+            roles: ["engineering"],
+            reopenRoles: ["engineering"],
+            hold: { frozen: false, going: null },
+            reason: "The idea is two ideas",
+          },
+          { ...context(), ids: [...context().ids, ...context().ids] },
+        ),
+      );
+      const after = await step(h, artifact, artifact.id, reopened);
+      const loaded = normalized(await load(h, artifact.id));
+      expect(loaded).toEqual(normalized(after));
+      expect(loaded?.currentFlowRun).toBe(reopened.flowRun);
+      expect(loaded?.runs.map((run) => [run.state, run.reopened])).toEqual([
+        ["superseded", null],
+        ["running", { flowRun, step: 0, reason: "The idea is two ideas" }],
+      ]);
+      expect(loaded?.runs[1]?.versions.length).toBe(
+        loaded?.runs[0]?.versions.length,
+      );
+    });
+
+    test("the execution hold follows the facts the Orchestrator has not read", async () => {
+      const h = await setup();
+      const artifact = "00000000-0000-4000-8000-000000000096";
+      const hold = () =>
+        h.store.transaction(async (tx) =>
+          rollback(await h.store.executionHold(tx, artifact)),
+        );
+      expect(await hold()).toEqual({ frozen: false, going: null });
+      const consume = await h.seedPending(
+        artifact,
+        "flow-run.finished",
+        "orchestrator",
+      );
+      expect((await hold()).going).toContain("has not yet read");
+      await consume();
+      expect(await hold()).toEqual({ frozen: false, going: null });
     });
 
     test("a version keeps what ran, and a version no round wrote keeps null", async () => {

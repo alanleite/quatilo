@@ -21,16 +21,32 @@ export type FakePull = {
   blocked: boolean;
   review: PullRequest["review"];
   checks: Check[];
+  /** The pull request's title, which a squash merge's commit title repeats. */
+  title: string;
+  /** The comments on it, in order. */
+  comments: string[];
 };
 
 export type CodeHostControl = Readonly<{
   token: () => string | null;
   setToken: (token: string | null) => void;
-  /** Opens a pull request from the branch to the base, mergeable with no check, and returns its number. */
+  /**
+   * Opens a pull request from the branch to the base, mergeable with no
+   * check, and returns its number; the branch exists on the host from then.
+   */
   open: (
     repository: string,
-    input: Readonly<{ branch: string; base: string; head: string }>,
+    input: Readonly<{
+      branch: string;
+      base: string;
+      head: string;
+      title?: string;
+    }>,
   ) => number;
+  /** Whether the branch exists in the repository. */
+  hasBranch: (repository: string, branch: string) => boolean;
+  /** Adds the branch to the repository, as a push does. */
+  pushBranch: (repository: string, branch: string) => void;
   pull: (repository: string, number: number) => FakePull | undefined;
   pulls: () => readonly FakePull[];
   patch: (
@@ -60,6 +76,7 @@ export type CodeHostControl = Readonly<{
     number: number;
     commit: string;
     method?: MergeMethod;
+    commitTitle?: string;
   }>[];
   /** Every call the port received, by name. */
   calls: () => readonly string[];
@@ -70,6 +87,7 @@ export type CodeHostControl = Readonly<{
       number: number,
       head: string,
       method?: MergeMethod,
+      commitTitle?: string,
     ) =>
       | Readonly<{ merged: string }>
       | Readonly<{ refused: string }>
@@ -79,6 +97,19 @@ export type CodeHostControl = Readonly<{
       number: number,
       head: string,
     ) => "updated" | Readonly<{ refused: string }>;
+    /** Comments on the pull request; refused when there is none. */
+    comment: (
+      repository: string,
+      number: number,
+      body: string,
+    ) => "commented" | Readonly<{ refused: string }>;
+    /** Closes an open pull request; closed stays closed, merged is refused. */
+    close: (
+      repository: string,
+      number: number,
+    ) => "closed" | Readonly<{ refused: string }>;
+    /** Deletes the branch; "missing" when it is not there. */
+    deleteBranch: (repository: string, branch: string) => "deleted" | "missing";
   }>;
 }>;
 
@@ -120,13 +151,16 @@ export function createFakeCodeHost(
       .at(-1)
       ?.replace(/\.git$/, "")}-${p.number}`;
   const pulls: FakePull[] = [];
+  const branches = new Set<string>();
+  const branchKey = (repository: string, branch: string) =>
+    `${repository}\u0000${branch}`;
   const merges: ReturnType<CodeHostControl["merges"]>[number][] = [];
   const calls: string[] = [];
   const find = (repository: string, number: number) =>
     pulls.find((p) => p.repository === repository && p.number === number);
 
   const apply: CodeHostControl["apply"] = {
-    merge(repository, number, head, method) {
+    merge(repository, number, head, method, commitTitle) {
       const p = find(repository, number);
       if (p === undefined) return { refused: "no such pull request" };
       const always = refusing.get(repository);
@@ -151,6 +185,7 @@ export function createFakeCodeHost(
         number,
         commit,
         ...(method === undefined ? {} : { method }),
+        ...(commitTitle === undefined ? {} : { commitTitle }),
       });
       if (lose) {
         lose = false;
@@ -167,6 +202,25 @@ export function createFakeCodeHost(
       p.behind = false;
       p.head = `${p.head}-updated`;
       return "updated";
+    },
+    comment(repository, number, body) {
+      const p = find(repository, number);
+      if (p === undefined) return { refused: "no such pull request" };
+      p.comments.push(body);
+      return "commented";
+    },
+    close(repository, number) {
+      const p = find(repository, number);
+      if (p === undefined) return { refused: "no such pull request" };
+      if (p.state === "merged")
+        return { refused: "the pull request is merged" };
+      p.state = "closed";
+      return "closed";
+    },
+    deleteBranch(repository, branch) {
+      return branches.delete(branchKey(repository, branch))
+        ? "deleted"
+        : "missing";
     },
   };
 
@@ -191,8 +245,16 @@ export function createFakeCodeHost(
         blocked: false,
         review: null,
         checks: [],
+        title: input.title ?? `Quatilo ${input.branch}`,
+        comments: [],
       });
+      branches.add(branchKey(repository, input.branch));
       return number;
+    },
+    hasBranch: (repository, branch) =>
+      branches.has(branchKey(repository, branch)),
+    pushBranch: (repository, branch) => {
+      branches.add(branchKey(repository, branch));
     },
     pull: (repository, number) => {
       const p = find(repository, number);
@@ -302,11 +364,37 @@ export function createFakeCodeHost(
           };
       }
       if (down) return { unknown: "the code host does not answer" };
-      const answer = apply.merge(repository, number, head, policy?.method);
+      const title = find(repository, number)?.title;
+      const answer = apply.merge(
+        repository,
+        number,
+        head,
+        policy?.method,
+        policy?.method === "squash" && title !== undefined
+          ? `${title} (#${number})`
+          : undefined,
+      );
       if ("lost" in answer) return { unknown: answer.lost };
       if ("refused" in answer && answer.refused === "the head moved")
         return { unknown: answer.refused };
       return answer;
+    },
+    async closePullRequest(repository, number, comment) {
+      calls.push("closePullRequest");
+      if (down) return unreachable;
+      const commented = apply.comment(repository, number, comment);
+      const closed = apply.close(repository, number);
+      if (closed !== "closed") return closed;
+      return {
+        closed: true,
+        commentProblem: commented === "commented" ? null : commented.refused,
+      };
+    },
+    async deleteBranch(repository, branch) {
+      calls.push("deleteBranch");
+      if (down) return unreachable;
+      apply.deleteBranch(repository, branch);
+      return "deleted";
     },
   };
   return { host, control };

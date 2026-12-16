@@ -22,10 +22,10 @@ An artifact carries a set of tags, kept sorted on its row, each once; the format
 Any signed-in person may archive or unarchive an artifact. An artifact may be archived while a flow run waits for a person, but not while work on it is admitted or running. Once archived, no action changes it until it is unarchived. A stopped execution holds the artifact and prevents archiving. Archiving hides the artifact from the default list and nothing else: its files, versions, inputs, comments, reactions and existing activity remain available, and it can still be read by its id. A late informational fact may appear in activity without changing the archived artifact or stopping the shared activity reader. Studio holds the artifact's row while it archives. The Orchestrator checks its archive state as [Decisions](/architecture/decisions#decided) describes. Studio keeps who archived it and when on the artifact's row, and records each archive and unarchive as a fact with the person and time.
 
 **Flow and flow run**\
-A flow is a YAML file in the workspace's `flows/` folder, with an id, an integer version, the ids of the flows it requires, and an ordered list of steps. A flow run is one run of a flow on an artifact; its steps belong to it. Any person with an account may start a flow run, and every signed-in person sees every artifact and flow run.
+A flow is a YAML file in the workspace's `flows/` folder, with an id, an integer version, the ids of the flows it requires, the roles that may reopen its steps, and an ordered list of steps. A flow run is one run of a flow on an artifact; its steps belong to it. A flow run is running, finished, or superseded by a [reopening](#reopening-a-step). Any person with an account may start a flow run, and every signed-in person sees every artifact and flow run.
 
 **Requirements**\
-A flow that requires others starts only on an artifact where each of them has a finished flow run, whatever version of that flow it ran; it never starts on a new artifact. A flow without requirements starts on a new artifact or on an existing one. A flow runs once on an artifact, so Studio refuses to start a flow where it already has a flow run, going or finished. What an artifact says about its flows, which ran and whether they finished, is read from its flow runs, never stored apart. One decision in the domain says whether a flow can start on an artifact and why not; starting a flow run and reading an artifact both use it, so a client offers only what Studio accepts.
+A flow that requires others starts only on an artifact where each of them has a finished flow run, whatever version of that flow it ran; it never starts on a new artifact. A flow without requirements starts on a new artifact or on an existing one. A flow runs once on an artifact, so Studio refuses to start a flow where it already has a flow run, going, finished or superseded; only [reopening a step](#reopening-a-step) starts another run of the same flow. A superseded run is not finished, so a flow whose newest run is going is not finished on the artifact. What an artifact says about its flows, which ran and whether they finished, is read from its flow runs, never stored apart. One decision in the domain says whether a flow can start on an artifact and why not; starting a flow run and reading an artifact both use it, so a client offers only what Studio accepts.
 
 **Step**\
 A list of fields, up to two skills and a rule, and optionally the model, thinking and limits of its rounds; a step names a model or a thinking only to change the workspace's default, and its limits only to change Studio's options.
@@ -120,7 +120,7 @@ Studio counts the last reaction of each person to the current version at every r
 A round writes the next version in the same step from the submitted reactions and their snapshots. AI consolidates the answers into read-only fields when it has what it needs, or leaves or adds inputs when it needs more. A version governs the human interaction; one round writes one version. Studio imposes no limit on revision rounds. Comments remain possible and never start a round on their own. Earlier inputs and reactions stay in history.
 
 **Finished**\
-A finished step's content is its approved version, approved library selection and its approval snapshots, with a snapshot from a person without a counted role marked as not counting. For a step without skills, later rounds receive the counted people's submitted snapshots separately; drafts are not submitted answers. It never changes: no version, input, comment or reaction is accepted on it.
+A finished step's content is its approved version, approved library selection and its approval snapshots, with a snapshot from a person without a counted role marked as not counting. For a step without skills, later rounds receive the counted people's submitted snapshots separately; drafts are not submitted answers. It never changes: no version, input, comment or reaction is accepted on it. [Reopening](#reopening-a-step) it starts a new flow run and leaves it as it was.
 
 **Self-healing rounds**\
 A round heals itself: it has three attempts in all, whether a session fails, such as on a timeout, or the model returns a `fields.json` that does not match the step and the catalog. People see none of it; the step stays in Writing. Two mechanisms share the three attempts:
@@ -141,7 +141,7 @@ The Runner fetches nothing from Studio: the request carries everything. Studio e
 When Studio loads a flow for use, it validates each step's declared variable names and their presence in the current Quatilo environment's vault; a missing value refuses the flow with a clear diagnostic. A round's work item carries the step's names, never their values. The Runner resolves the current values again before starting the session, as [Runner](/architecture/runner#session-variables) describes.
 
 **What the round receives**\
-The step's skill; its model, thinking and fallback, resolved from the workspace's `models.yaml` and the step's overrides; its optional [session image](/architecture/runner#rules-it-keeps); and its context limit and timeout from the step or Studio's options. A missing or invalid models file, or an undeclared provider, fails the round without enqueuing it. As versions, by path and hash: the final version of every finished step of the artifact and every earlier version of this step, with disregarded library files excluded from their file lists. Their structures and history remain available. As its request: the round's kind, the step and the number of the version it writes, the whole catalog, the current structure of the step's fields, the structure of every finished step, the snapshots of the people who approved each finished step, for each earlier version of this step its comments, its reactions and the snapshots they recorded, each with the person, the paths of each version's files where the Runner lays them out, and the folder to write in. On a new attempt after a result that failed Studio's checks, also what was wrong with it.
+The step's skill; its model, thinking and fallback, resolved from the workspace's `models.yaml` and the step's overrides; its optional [session image](/architecture/runner#rules-it-keeps); and its context limit and timeout from the step or Studio's options. A missing or invalid models file, or an undeclared provider, fails the round without enqueuing it. As versions, by path and hash: the final version of every finished step of the artifact, except those of a superseded flow run, and every earlier version of this step, with disregarded library files excluded from their file lists. Their structures and history remain available. As its request: the round's kind, the step and the number of the version it writes, the whole catalog, the current structure of the step's fields, the structure of every finished step, the snapshots of the people who approved each finished step, for each earlier version of this step its comments, its reactions and the snapshots they recorded, each with the person, the paths of each version's files where the Runner lays them out, and the folder to write in. On a new attempt after a result that failed Studio's checks, also what was wrong with it. In a flow run a reopening started, also `reopened`: the reopened step, the reason, who reopened and the superseded run.
 
 The request also carries the step's optional read-only code access and its service selection. The Runner resolves the repositories from its workspace; Studio does not fetch or pass their code. Studio takes a snapshot of the considered [artifact files](/architecture/artifacts#artifact-file-library) when it starts the round and sends their paths and hashes in the work item. The Runner supplies them read-only. The round uses that same snapshot on every attempt; the recorded version keeps it even if the library selection changes while the round runs. A step without a start skill records the selection when its first version starts.
 
@@ -205,6 +205,23 @@ Studio's API shows the separate launch run on its artifact: its current stage, r
 
 The comparison shows control and treatment values, sample counts, their signed difference, the window and the approved decision criteria. Unavailable evidence is labeled with its reason. Studio offers promotion only for an eligible comparison and requires an admitting execution's restart role and a decision note. It shows the progress of the flag change and experiment end, including when a disable is waiting for a prior promotion to settle.
 
+## Reopening a step
+
+**Who and which**\
+A person holding one of the roles the flow names under `reopen` reopens a finished step of the artifact's newest flow run, the one with the highest ordinal, whether it is finished or still going, with a nonblank reason of at most 10,000 characters. Studio reads those roles from the workspace's flow file as it is now, as it reads restart roles, and nobody may reopen the steps of a flow that names none. Studio refuses, in this order: an archived artifact, a run that is not the newest, a step that is not finished, a frozen artifact, an execution holding the artifact, and a person without one of the roles. Reading an artifact and reading a step give, for each finished step of the newest run, whether the caller may reopen it now and why not, from the same decision.
+
+**Frozen, or held by an execution**\
+Studio reads both from the artifact's facts. A merged pull request freezes the artifact. An execution run holds it from its start until it finishes, is cancelled or is resolved, so a run stopped for a person holds it too. So does a fact the Orchestrator has not read yet that may start or restart one: a flow run's end, a request to run again or a resolution request. Studio checks with the artifact's row locked. The Orchestrator holds that row while it starts an execution, so none starts in between from the end of the run being reopened.
+
+**Nothing is edited**\
+In one transaction, the reopened run becomes superseded, and a new flow run starts with the next ordinal and the reopened run's copy of the flow. It records the run it came from, the reopened step and the reason, and the person who reopened as who started it. The artifact's current flow run becomes the new run. It copies every version of the reopened run, with each version's inputs, comments and reactions. The steps before the reopened one are finished there on their approved versions, and the reopened step and the later ones wait on their last version. So the next version continues each step's numbering. The superseded run accepts no write, and a round result that arrives for it marks its work item as no longer current and records nothing.
+
+**Running again**\
+The reopened step starts at once, and each later step starts when the one before it finishes, as in any run. A step with a revision skill and an earlier version starts with a revision round from that version. Any other step starts as the flow declares. Each round receives its step's history, with the comments and reactions of each earlier version, the finished steps before it in the new run, and `reopened`. Each step finishes by the same rule as before, from the run's copy of the flow, so the same number of people and the same roles approve it again.
+
+**In the history**\
+Studio records `step.reopened` with the person, their roles, the reopened step and version, the reason and the new run. It records `version.approval-lost` for the reopened step and for every later step that was finished, each naming its version and the people whose approvals counted. Then come the new run's `flow-run.started` and its first round or version. New approvals are `version.approved` facts of the new run. The Orchestrator closes the artifact's open pull requests and deletes its branch when it reads `step.reopened`, as [Orchestrator](/architecture/orchestrator#merge) describes under "After a reopening".
+
 ## Execution runs on an artifact
 
 **Shown on the artifact**\
@@ -242,24 +259,25 @@ How the web app arranges the work, its stages, the flows and steps each shows, t
 | Read the flows | `GET /flows` | The flows a person may start, with their steps and the flows each requires |
 | Start a flow run | `POST /flow-runs` | Starts a flow on a new artifact, or on an existing one with no flow run going, where the flows it requires finished and it has not run |
 | List artifacts | Versioned list operation | Bounded, filtered pages of artifact summaries, each with its tags, current or latest flow run and finished flow runs; active work by default, with archived work available by filter |
-| Read an artifact | `GET /artifacts/{id}` | One artifact, its tags, its flow runs and steps, startable flows and execution runs with whether the caller may run each again |
+| Read an artifact | `GET /artifacts/{id}` | One artifact, its tags, its flow runs and steps, with each run's state, where a reopened run came from and the run that superseded one, whether the caller may reopen each finished step of the newest run, startable flows and execution runs with whether the caller may run each again |
 | Work with artifact files | Versioned library operations | List and download library files, attach a file, and consider or disregard a file; read the library's history and the selections a version received and its reactions approved |
 | Archive an artifact | `POST /artifacts/{id}/archive`, `POST /artifacts/{id}/unarchive` | Archives an artifact with no admitted or running work, or brings an archived one back; the artifact list can select archived work |
 | Rename an artifact | `PUT /artifacts/{id}/title` | Records a person's nonblank title and keeps it over later AI values |
 | Run an execution again | `POST /artifacts/{id}/execution-runs/{run}/restart` | Records a person's request to run a finished or cancelled execution run again from scratch, with an optional note, when they hold one of the roles its execution names under `restart` and no run holds the artifact; continuing is refused as not available yet |
 | Resolve a stopped execution | `POST /artifacts/{id}/execution-runs/{run}/resolve` | Records an authorized person's note; the Orchestrator acknowledges or rejects the request |
-| Read a step | `GET /flow-runs/{id}/steps/{step}` | The fields the step declares and its skills, the current version, the caller's own open inputs, the step's history with the model that wrote each version, every comment and reaction, the rule's progress, a writing round's start, attempt and Runner, and the actions the caller may take now |
+| Read a step | `GET /flow-runs/{id}/steps/{step}` | The fields the step declares and its skills, the current version, the caller's own open inputs, the step's history with the model that wrote each version, every comment and reaction, the rule's progress, a writing round's start, attempt and Runner, the run's state, whether the caller may reopen the step, and the actions the caller may take now |
 | Read a version | `GET …/versions/{n}`, `GET …/versions/{n}/files/{path}` | A version's structure and its files |
 | Save an input | `PUT …/steps/{step}/inputs/{field}` | Saves the caller's value of an input |
 | Comment | `POST …/steps/{step}/comments` | A comment on a field, optionally with an [anchor](#anchored-comments) |
 | React | `POST …/steps/{step}/reactions` | `approve` or `request-revision`, recording the caller's snapshot |
 | Ask again | `POST …/steps/{step}/retry` | Starts a failed round again, with three new attempts |
+| Reopen a step | `POST …/steps/{step}/reopen` | Reopens a finished step of the newest flow run with a reason, starting a new flow run from it |
 | Follow changes | `GET /artifacts/{id}/updates` | Server-sent events that only say something in the artifact changed |
 | Follow a list | Versioned collection stream | Signals that the artifact collection changed, so a client refreshes its bounded list |
 | Read and follow activity | `GET /artifacts/{id}/events`, `GET /artifacts/{id}/events/stream?after={position}` | The artifact's selected activity, first as history and then as resumable server-sent events |
 
 **Every write names its version**\
-Saving an input, commenting and reacting each name the version the person was looking at, and Studio refuses a write on a version that is no longer current or while a round is writing. Starting a flow run holds the artifact's row while it checks the flow's requirements and starts it, so two never start at once and the check sees the flow runs the start sees. A refused start names why: the artifact archived, a flow run going, the flow already ran there, or the required flows that have not finished. Anyone who may react may ask again for a failed round.
+Saving an input, commenting and reacting each name the version the person was looking at, and Studio refuses a write on a version that is no longer current, while a round is writing, or on a superseded flow run. Starting a flow run holds the artifact's row while it checks the flow's requirements and starts it, so two never start at once and the check sees the flow runs the start sees. A refused start names why: the artifact archived, a flow run going, the flow already ran there, or the required flows that have not finished. Anyone who may react may ask again for a failed round.
 
 **The server decides**\
 Reading a step returns the actions the caller may take now, and Studio checks each action again when it arrives. Reading a step returns only the caller's own open inputs; the history and a finished step's content are the same for everyone.
@@ -275,11 +293,11 @@ Signing out revokes the current token. Both the updates and activity streams clo
 **Artifact activity**\
 Studio projects a fixed allowlist of facts into a reduced history for each artifact. A separate fact reader builds the history in fact order, including facts from before it started. The history answers events and the last position, or zero when empty; the stream answers events strictly after a position. A client keeps the last position it applied and ignores repeats on reconnect. This is a Studio API representation, not the internal fact envelope.
 
-The Studio families are flow runs (`flow-run.started`, `flow-run.finished`), versions and reactions (`version.recorded`, `version.approved`, `version.revision-requested`), and steps (`round.failed`, `step.finished`). For example, a version approval names the flow run, step, version and person.
+The Studio families are flow runs (`flow-run.started`, `flow-run.finished`), versions and reactions (`version.recorded`, `version.approved`, `version.revision-requested`, `version.approval-lost`), and steps (`round.failed`, `step.finished`, `step.reopened`). For example, a version approval names the flow run, step, version and person. A `step.reopened` event names the person, the reopened run, step and version, and the new run, without the reason, which reading the artifact shows on the new run. A `version.approval-lost` event names the run, step and version, the reopened step, and the people whose approvals counted.
 
 An `artifact.title-changed` event names the person and title, and `artifact.archived` and `artifact.unarchived` events name the person. An `artifact.tags-changed` event names the flow run, the flow, the step when a step's end made the change, the tags added and removed, and the tags after it; it names no person. A `run.pull-request-ready` event retains its work-item `runId`; when earlier activity identifies exactly one execution for that item on the artifact, it also names `executionRun`. An absent or ambiguous link yields no execution identifier.
 
-The execution families are runs (`execution-run.started`, `execution-run.cancelled`, `execution-run.stopped`, `execution-run.finished`), steps (`execution-step.started`, `execution-step.ended`, `execution-step.sent-back`) and pull requests (`pull-request.branch-updated`, `pull-request.merged`). For example, a step end names the execution run, step, attempt and outcome; a pull-request merge names the service, repository, number, URL and commit.
+The execution families are runs (`execution-run.started`, `execution-run.cancelled`, `execution-run.stopped`, `execution-run.finished`), steps (`execution-step.started`, `execution-step.ended`, `execution-step.sent-back`) and pull requests (`pull-request.branch-updated`, `pull-request.merged`, `pull-request.closed`). For example, a step end names the execution run, step, attempt and outcome; a pull-request merge names the service, repository, number, URL and commit.
 
 Each activity event names its position, type, time and artifact. It excludes internal envelopes, session file names, version contents, input snapshots, comment text and free-text failure reasons. Failure categories and needs can be shown; clients read version content through the existing version API.
 
@@ -303,7 +321,9 @@ The API names a version by its step and number, a version file by its path and a
 | `version.revision-requested` | A person requested a revision |
 | `round.failed` | A round failed and the step waits for a person |
 | `step.finished` | A step's rule was met with every counted reaction an approval; it names the files of the finished version and the approved library selection by path and hash, which the Orchestrator hands to sessions |
-| `flow-run.finished` | The last step of a flow run finished |
+| `step.reopened` | A person reopened a finished step with a reason; it names the new flow run, and the reopened run is superseded |
+| `version.approval-lost` | A reopening took a finished step's approval away; it names the version and the people whose approvals counted |
+| `flow-run.finished` | The last step of a flow run finished; it names the artifact's title then, which the Orchestrator titles pull requests with |
 | `execution-run.restart-requested` | A person asked to run an execution run again, with the roles they held, the way and their note; the Orchestrator starts the new run, and the artifact's activity shows the request without the note |
 
 Workspace listeners name these facts, and the Orchestrator starts what they declare.
@@ -338,7 +358,7 @@ Each port is a record of functions, with a real adapter and an in-memory fake th
 
 | Port | What it does | Adapter |
 | ---- | ------------ | ------- |
-| StudioStore | Keeps flow copies, artifacts and their file library, flow runs, steps, rounds, versions and their structure, inputs, snapshots and comments | PostgreSQL |
+| StudioStore | Keeps flow copies, artifacts and their file library, flow runs, steps, rounds, versions and their structure, inputs, snapshots and comments, and tells what the artifact's facts say of its executions | PostgreSQL |
 | WorkRequests | Enqueues `session.run` inside Studio's transaction | The work queue in `packages/work-queue` |
 | Facts | Reads the facts Studio follows and writes its own | The fact log in `packages/fact-log` |
 | ArtifactEvents | Keeps and reads the reduced artifact activity history | PostgreSQL |
@@ -367,12 +387,9 @@ Every reaction has a person as its actor, so no agent session or component appro
 An artifact's tags change only as the flows of its flow runs declare, deterministically, never by a person's request or a round's result.
 
 **One thing at a time**\
-An artifact has one flow run going at a time and each flow once, a flow run runs one step at a time, and a step runs one round at a time.
+An artifact has one flow run going at a time and each flow once, apart from the runs reopening starts, a flow run runs one step at a time, and a step runs one round at a time.
 
 ## Known limits
-
-**A finished step cannot be edited**\
-Editing an earlier step would need every later step to be validated again; it is a capability for later.
 
 **No polls or votes**\
 A step has no vote with a deterministic tally, such as choosing one option among several.

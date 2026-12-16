@@ -32,10 +32,13 @@ A company-selected provider of a versioned Orchestrator contract for deployment,
 The steps a company defines to take a piece of work from a first idea to a decision. A flow is a versioned file in the [workspace](/product/workspace). Studio checks it when it loads and refuses the whole flow if any part is invalid. A flow may require other flows, so it starts only on an artifact where they finished. Quatilo does not decide a company's flow: it gives the tools that make flows possible.
 
 **Flow run**\
-One run of a flow on an artifact. A person starts it, or a listener does, and it keeps the flow version it started with.
+One run of a flow on an artifact. A person starts it, or a listener does, and it keeps the flow version it started with. Reopening one of its steps supersedes it: it stays in the artifact's history, and it never changes again.
+
+**Reopening a step**\
+When an approved step turns out wrong, such as a spec or a plan that led to a bad implementation, a person reopens it with a written reason, instead of working around it. Only the roles the flow names may reopen, and only a finished step of the artifact's newest flow run. History is never edited: a new flow run starts from that step, the steps before it carry over as approved, and the reason is what AI receives first in the reopened step. That step and every step after it run again from their earlier versions and the new ones before them, and people approve each again under the same rule. Once a pull request of the artifact merged, the artifact is frozen and a further change is a new artifact. While an execution runs, reopening waits for it to end. See [Workspace](/product/workspace#flows).
 
 **Step**\
-One stage of a flow: a list of fields, up to two skills and an approval rule. A step without skills opens with its declared fields; otherwise a skill writes each new version. People fill inputs, comment and react, and the step finishes when its rule is met and every counted reaction is an approval. A finished step never changes.
+One stage of a flow: a list of fields, up to two skills and an approval rule. A step without skills opens with its declared fields; otherwise a skill writes each new version. People fill inputs, comment and react, and the step finishes when its rule is met and every counted reaction is an approval. A finished step never changes; reopening it starts a new flow run instead.
 
 **Catalog**\
 A workspace file listing the components a company's app can show, such as text, textarea, number or a mockup of a version's HTML pages, each with a description, its props, the prop that holds its value and, optionally, a schema that value must follow. Every field of a step is one of them. A company adds a component, such as a 3D viewer, by implementing it in its app and adding it to the catalog, with no change to Studio.
@@ -47,7 +50,7 @@ A component of the catalog with its props. A read-only field is filled by AI, an
 A workspace file that reacts to an event, such as a flow ending, by starting another flow, an execution or a script on the same artifact.
 
 **Artifact**\
-An id that everything about one piece of work hangs from, from an empty start through specs to production and its observation: every version its flows write, such as its spec, its plan, a design or a supporting image, with people's inputs, comments and reactions. Several flows run on the same artifact, one at a time and each once, and the implementation uses it too. Only the platform writes artifacts: AI writes versions, and people attach files, fill inputs, comment and react through Studio. Implementation code stays in the company's Git repositories, on the artifact's own branch until it is merged.
+An id that everything about one piece of work hangs from, from an empty start through specs to production and its observation: every version its flows write, such as its spec, its plan, a design or a supporting image, with people's inputs, comments and reactions. Several flows run on the same artifact, one at a time and each once, apart from the new runs that reopening a step starts, and the implementation uses it too. Only the platform writes artifacts: AI writes versions, and people attach files, fill inputs, comment and react through Studio. Implementation code stays in the company's Git repositories, on the artifact's own branch until it is merged.
 
 **Tag**\
 A short label on an artifact that says what kind of work it is, such as `hotfix` or `long-term-plan`, so a company's app can give each kind of work its own interface. Only the flows that run on the artifact apply and remove tags, exactly as their files declare; people and AI never do. The text is the tag: nothing registers tags beforehand. Every change stays in the artifact's history. See [Workspace](/product/workspace#flows).

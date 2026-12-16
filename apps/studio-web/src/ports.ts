@@ -130,6 +130,17 @@ export type StudioApi = Readonly<{
     step: string,
   ) => Answer<Readonly<{ state: StepState }>>;
   /**
+   * Reopens a finished step of the artifact's newest flow run with a reason:
+   * Studio supersedes that run and answers the new one, which starts again
+   * from the step (specs/110-reopen-step).
+   */
+  reopenStep: (
+    token: string,
+    flowRun: string,
+    step: string,
+    reason: string,
+  ) => Answer<Readonly<{ artifact: string; flowRun: string }>>;
+  /**
    * Asks to run an execution run of the artifact again, with an optional
    * note; Studio records the request and the Orchestrator starts a new run
    * (specs/036-rerun-execution).

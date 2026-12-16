@@ -277,3 +277,36 @@ test("the rerun form: a refusal shows the error and never confirms; an acceptanc
     "Waiting for the new run to start",
   );
 });
+
+test("a pull request closed after a reopening is not merged, and links to it (specs/110-reopen-step)", () => {
+  const ready = event(2, "run.pull-request-ready", {
+    executionRun: first,
+    service: "api",
+    number: 12,
+    url: "https://github.com/acme/api/pull/12",
+  });
+  const closedPull = event(3, "pull-request.closed", {
+    executionRun: first,
+    service: "api",
+    repository: "acme/api",
+    number: 12,
+    url: "https://github.com/acme/api/pull/12",
+    branchDeleted: true,
+  });
+  expect(mergeState([started(1, first), ready, closedPull])).toEqual({
+    kind: "not-merged",
+    text: "Closed after a reopening",
+    url: "https://github.com/acme/api/pull/12",
+  });
+  const reopened = event(4, "pull-request.branch-updated", {
+    executionRun: first,
+    service: "api",
+    number: 13,
+    url: "https://github.com/acme/api/pull/13",
+  });
+  expect(mergeState([started(1, first), ready, closedPull, reopened])).toEqual({
+    kind: "waiting",
+    text: "Waiting for approval on GitHub",
+    url: "https://github.com/acme/api/pull/13",
+  });
+});

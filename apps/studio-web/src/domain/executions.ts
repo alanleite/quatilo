@@ -141,6 +141,17 @@ export function mergeState(events: readonly ArtifactEvent[]): MergeState {
       text: "Merged",
       url: safeEventUrl(merged?.url) ?? safeEventUrl(pulls.at(-1)?.url),
     };
+  const closed = events.findLast((e) => e.type === "pull-request.closed");
+  const lastPull = pulls.at(-1);
+  if (
+    closed !== undefined &&
+    (lastPull === undefined || position(closed) > position(lastPull))
+  )
+    return {
+      kind: "not-merged",
+      text: "Closed after a reopening",
+      url: safeEventUrl(closed.url) ?? safeEventUrl(lastPull?.url),
+    };
   const cancelled = events.some((e) => e.type === "execution-run.cancelled");
   if (cancelled || stopped !== undefined)
     return { kind: "not-merged", text: "Not merged", url: null };

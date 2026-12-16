@@ -153,9 +153,35 @@ export const prepareModes = ["continue", "update", "from-scratch"] as const;
 export type PrepareMode = (typeof prepareModes)[number];
 
 /** The code part of a request: the artifact's branch, given whole, and how to prepare it. */
+export const pullRequestTitleMaxLength = 256;
+
+/**
+ * What the requester says of the pull requests a code session ensures
+ * (specs/110-reopen-step): the title, the Markdown of the links to the
+ * approved work, and the footer that names the execution run and attempt.
+ * The Runner puts the session's summary before the links and its checks
+ * after them.
+ */
+export const pullRequestText = z.strictObject({
+  title: z
+    .string()
+    .min(1)
+    .max(pullRequestTitleMaxLength)
+    .regex(/^[^\r\n]+$/, "must be one line"),
+  links: z.string().max(20_000),
+  footer: z
+    .string()
+    .min(1)
+    .max(1_000)
+    .regex(/^[^\r\n]+$/, "must be one line"),
+});
+
+export type PullRequestText = z.infer<typeof pullRequestText>;
+
 export const codeRequest = z.strictObject({
   branch: branchName,
   prepare: z.enum(prepareModes).default("continue"),
+  pullRequest: pullRequestText.optional(),
 });
 
 export type CodeRequest = z.infer<typeof codeRequest>;

@@ -14,6 +14,8 @@ export type ArtifactFact = Readonly<{
   flowRun: string | null;
   actorKind: string;
   actorId: string;
+  /** The fact this one answers, when it names one. */
+  causedBy?: string | null;
   payload: Readonly<Record<string, unknown>>;
 }>;
 
@@ -51,6 +53,10 @@ const versionNamePattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export type ApprovedVersion = Readonly<{
   /** `<flow>-<step>`. */
   name: string;
+  flow: string;
+  step: string;
+  /** The flow run whose `step.finished` approved it. */
+  flowRun: string;
   version: number;
   files: readonly FileRef[];
 }>;
@@ -88,18 +94,44 @@ const selectionOf = (
     : null;
 };
 
-/** Checks every finished step of the artifact; the first problem refuses them all. */
-export function approvedVersions(facts: readonly ArtifactFact[]): Approval {
-  const ordered = facts.toSorted((a, b) => a.order - b.order);
-  const flowOf = new Map(
-    ordered
+/** The flow id of each flow run, from its `flow-run.started`. */
+const flowsOf = (facts: readonly ArtifactFact[]): ReadonlyMap<string, string> =>
+  new Map(
+    facts
       .filter((f) => f.type === "flow-run.started" && f.flowRun !== null)
       .map((f) => [
         f.flowRun as string,
         String((f.payload.flow as { id?: unknown } | undefined)?.id ?? ""),
       ]),
   );
-  const finished = ordered.filter((f) => f.type === "step.finished");
+
+/**
+ * The `step.finished` facts that still hold, in order: a reopening's
+ * `version.approval-lost` cancels every earlier `step.finished` of the same
+ * flow and step, whichever flow run recorded it (specs/110-reopen-step).
+ * So a session receives the new flow run's approvals and the approvals
+ * carried over from before the reopened step, never the lost ones.
+ */
+export function holdingFinishes(
+  facts: readonly ArtifactFact[],
+): readonly ArtifactFact[] {
+  const ordered = facts.toSorted((a, b) => a.order - b.order);
+  const flowOf = flowsOf(ordered);
+  const flowStep = (f: ArtifactFact) =>
+    `${flowOf.get(f.flowRun ?? "") ?? ""}\u0000${stepOf(f)}`;
+  const lost = ordered.filter((f) => f.type === "version.approval-lost");
+  return ordered.filter(
+    (f) =>
+      f.type === "step.finished" &&
+      !lost.some((l) => l.order > f.order && flowStep(l) === flowStep(f)),
+  );
+}
+
+/** Checks every finished step of the artifact; the first problem refuses them all. */
+export function approvedVersions(facts: readonly ArtifactFact[]): Approval {
+  const ordered = facts.toSorted((a, b) => a.order - b.order);
+  const flowOf = flowsOf(ordered);
+  const finished = holdingFinishes(ordered);
   if (finished.length === 0)
     return { refused: "the artifact has no finished flow step to execute" };
   const checked = finished.map((f): ApprovedVersion | string => {
@@ -181,6 +213,9 @@ export function approvedVersions(facts: readonly ArtifactFact[]): Approval {
       return `${where}: its approved files have unsafe or conflicting paths`;
     return {
       name: `${flow}-${step}`,
+      flow,
+      step,
+      flowRun: f.flowRun ?? "",
       version: number,
       files: files.map((x) => ({ path: x.path, hash: x.hash })),
     };
@@ -218,11 +253,9 @@ export function selectedRollout(
         fact.flowRun !== null,
     )
     .map((fact) => fact.flowRun);
-  const finished = facts.filter(
+  const finished = holdingFinishes(facts).filter(
     (fact) =>
-      fact.type === "step.finished" &&
-      flowRuns.includes(fact.flowRun) &&
-      stepOf(fact) === selection.step,
+      flowRuns.includes(fact.flowRun) && stepOf(fact) === selection.step,
   );
   if (finished.length !== 1)
     return { refused: "the selected rollout step is missing or ambiguous" };

@@ -13,6 +13,9 @@ const approval = {
   versions: [
     {
       name: "change-plan",
+      flow: "change",
+      step: "plan",
+      flowRun: "fr-change",
       version: 1,
       files: [{ path: "fields.json", hash: hashOf(9) }],
     },
@@ -267,6 +270,22 @@ export function orchestratorStoreContract<Tx>(
         execution: {
           ...run.execution,
           steps,
+        },
+      };
+      await save(store, updated);
+      expect(
+        await read(store, (tx) => store.loadRun(tx, run.id, false)),
+      ).toEqual(updated);
+    });
+
+    test("a run keeps its execution's pull request title prefixes across storage", async () => {
+      const store = await setup();
+      const run = dispatchedRun("art-store-prefixes");
+      const updated = {
+        ...run,
+        execution: {
+          ...run.execution,
+          pullRequest: { titlePrefixes: { feature: "feat:", hotfix: "fix:" } },
         },
       };
       await save(store, updated);

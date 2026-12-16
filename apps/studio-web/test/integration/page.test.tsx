@@ -40,6 +40,14 @@ import { isApiRefusal, type Json, type Step } from "../../src/domain/api.ts";
 import { allActive } from "../../src/domain/artifact-list.ts";
 import { latestRerun } from "../../src/domain/cycle.ts";
 import { rerunClosed } from "../../src/domain/executions.ts";
+import {
+  type ReopenForm,
+  reopenClosed,
+  reopenExplanation,
+  reopenOpened,
+  reopenTyped,
+  stepReopenOffer,
+} from "../../src/domain/reopen.ts";
 import type { Drafts } from "../../src/domain/fields.ts";
 import { parseInput } from "../../src/domain/fields.ts";
 import { stepPage, versionPage } from "../../src/domain/step-page.ts";
@@ -54,6 +62,12 @@ import {
   otherArtifact,
   pendingRevisionStep,
   readOnlyOpenStep,
+  reopenableStep,
+  reopenedArtifact,
+  reopenEvents,
+  reopenReason,
+  reopenRefusals,
+  supersededStep,
   uncountedStep,
   waitingStep,
   writingStep,
@@ -1662,4 +1676,149 @@ test("a version's files are download buttons when the screen offers downloads, a
   expect(html(<VersionFiles files={[]} />)).not.toContain(
     "Files of this version",
   );
+});
+
+/** A step of the reopened artifact (specs/110-reopen-step), in the run it belongs to. */
+function reopenStepView(data: Step, form: ReopenForm = reopenClosed) {
+  const owner =
+    reopenedArtifact.flowRuns.find((r) => r.id === data.flowRun) ?? null;
+  return html(
+    <StepView
+      step={data}
+      run={owner}
+      page={stepPage(data, owner, "bea", knownComponents, {})}
+      drafts={{}}
+      dropped={[]}
+      error={null}
+      busy={false}
+      on={on}
+      reopenForm={form}
+    />,
+  );
+}
+
+test("a finished step of the newest run offers Reopen, whose form asks why and explains what it does (specs/110-reopen-step)", () => {
+  const closed = reopenStepView(reopenableStep());
+  expect(button(closed, "Reopen this step")).toBeDefined();
+  expect(closed).toContain('aria-label="Reopen this step"');
+  expect(text(closed)).not.toContain("Why reopen it?");
+  const opened = reopenStepView(reopenableStep(), reopenOpened(reopenClosed));
+  expect(text(opened)).toContain("Why reopen it?");
+  expect(text(opened)).toContain(reopenExplanation);
+  expect(text(opened)).toContain(
+    "This step and every step after it lose their approval and run again; people approve them again under the same rule.",
+  );
+  expect(opened).toMatch(/<textarea[^>]*required=""/);
+  expect(button(opened, "Reopen")).toBeDefined();
+  expect(button(opened, "Cancel")).toBeDefined();
+  expect(button(opened, "Reopen this step")).toBeUndefined();
+  const refused = reopenStepView(reopenableStep(), {
+    ...reopenTyped(reopenOpened(reopenClosed), "  "),
+    error: "Write why you reopen this step.",
+  });
+  expect(refused).toMatch(/role="alert"[^>]*>Write why you reopen this step\./);
+  const sending = reopenStepView(reopenableStep(), {
+    ...reopenTyped(reopenOpened(reopenClosed), "The partner changed."),
+    sending: true,
+  });
+  expect(sending).toMatch(/<fieldset[^>]*disabled=""/);
+  expect(button(sending, "Reopening…")).toBeDefined();
+  expect(sending).toContain("The partner changed.");
+});
+
+test("a step that cannot be reopened says why where the action would be, and a step without `reopen` says nothing (specs/110-reopen-step)", () => {
+  for (const [code, note] of [
+    [
+      "artifact-frozen",
+      "A pull request of this artifact merged, so the artifact is frozen; a further change is a new artifact.",
+    ],
+    ["execution-run-going", "An execution holds this artifact"],
+    [
+      "role-required",
+      "You hold none of the roles this flow lets reopen a step.",
+    ],
+  ] as const) {
+    const markup = reopenStepView(reopenableStep(reopenRefusals[code]));
+    expect(button(markup, "Reopen this step")).toBeUndefined();
+    expect(markup).toMatch(/class="app-reopen__note" role="note"/);
+    expect(text(markup)).toContain(note);
+  }
+  const plain = step(finishedStep());
+  expect(plain).not.toContain("Reopen this step");
+  expect(plain).not.toContain("app-reopen");
+  expect(stepReopenOffer(finishedStep())).toEqual({ kind: "none" });
+});
+
+test("the step page of a superseded run says so and links to the step in the newer run (specs/110-reopen-step)", () => {
+  const markup = reopenStepView(supersededStep());
+  expect(text(markup)).toContain(
+    "This flow run was superseded by a reopening; it no longer changes.",
+  );
+  expect(button(markup, "Open this step in the newer run")).toBeDefined();
+  expect(button(markup, "Reopen this step")).toBeUndefined();
+  expect(markup).not.toContain("app-reopen__note");
+  expect(text(reopenStepView(reopenableStep()))).not.toContain("superseded");
+});
+
+test("the artifact shows a superseded run with a link to its successor, and the reopened run's step, person and reason (specs/110-reopen-step)", () => {
+  const markup = html(
+    <ArtifactView
+      artifact={reopenedArtifact}
+      flows={flows}
+      busy={false}
+      error={null}
+      onStart={noop}
+      go={noop}
+    />,
+  );
+  expect(markup).toContain(
+    '<span class="cz-tag cz-tag--neutral">Superseded</span>',
+  );
+  expect(markup).toContain('<span class="cz-tag cz-tag--purple">Going</span>');
+  expect(text(markup)).toContain(
+    "Superseded by a reopening; it no longer changes. Open flow run 2",
+  );
+  expect(button(markup, "Open flow run 2")).toBeDefined();
+  expect(text(markup)).toContain(
+    "Reopened from Shape the idea by bea on 2026-12-09 10:00 UTC:",
+  );
+  expect(markup).toContain(
+    `<p class="app-reopened__reason">${reopenReason}</p>`,
+  );
+  const hostile = html(
+    <ArtifactView
+      artifact={{
+        ...reopenedArtifact,
+        flowRuns: reopenedArtifact.flowRuns.map((r) =>
+          r.reopened
+            ? { ...r, reopened: { ...r.reopened, reason: "<b>bold</b>" } }
+            : r,
+        ),
+      }}
+      flows={flows}
+      busy={false}
+      error={null}
+      onStart={noop}
+      go={noop}
+    />,
+  );
+  expect(hostile).toContain("&lt;b&gt;bold&lt;/b&gt;");
+  expect(hostile).not.toContain("<b>bold</b>");
+});
+
+test("the activity reads a reopening, the approvals lost, the closed pull request and the new approval (specs/110-reopen-step)", () => {
+  const markup = html(
+    <ArtifactEventsView
+      state={{ position: "44", events: reopenEvents }}
+      status=""
+    />,
+  );
+  const t = text(markup);
+  expect(t).toContain("bea: reopened version 2 of shape");
+  expect(t).toContain(
+    "shape: version 2 lost its approval (approved by ana, bea)",
+  );
+  expect(t).toContain("api: PR #12 closed after a reopening · branch deleted");
+  expect(t).toContain("ana: shape: version 3 approved");
+  expect(t).not.toContain(reopenReason);
 });

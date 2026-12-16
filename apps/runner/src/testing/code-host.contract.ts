@@ -16,6 +16,13 @@ export type CodeHostHarness = Readonly<{
   ) => Promise<
     readonly Readonly<{ number: number; head: string; base: string }>[]
   >;
+  /** The title and body of a pull request the host holds, or null. */
+  text: (
+    repository: string,
+    number: number,
+  ) => Promise<Readonly<{ title: string; body: string }> | null>;
+  /** From now on, the host refuses every update of a pull request's text. */
+  refuseUpdates: () => void;
 }>;
 
 const text = { title: "Quatilo: quatilo/art-1", body: "Opened by the Runner." };
@@ -77,6 +84,105 @@ export function codeHostSuite(
       expect([a.kind, b.kind, c.kind]).toEqual(["opened", "opened", "opened"]);
       expect((await h.pulls(shop)).length).toBe(2);
       expect((await h.pulls(api)).length).toBe(1);
+    });
+
+    test("a new pull request gets the title and body, asked to update or not", async () => {
+      const h = await setup();
+      const repository = h.repository("acme", "shop");
+      const opened = await h.host.ensurePullRequest({
+        repository,
+        branch: "quatilo/art-4",
+        base: "main",
+        title: "fix: Payment fails on Safari",
+        body: "## Summary\n\nFirst.",
+        update: true,
+      });
+      if (opened.kind === "failed") throw new Error(opened.reason);
+      expect(opened.kind).toBe("opened");
+      expect(await h.text(repository, opened.number)).toEqual({
+        title: "fix: Payment fails on Safari",
+        body: "## Summary\n\nFirst.",
+      });
+    });
+
+    test("a found pull request keeps its text unless asked to update it, and gets the new text when asked", async () => {
+      const h = await setup();
+      const repository = h.repository("acme", "shop");
+      const branch = "quatilo/art-5";
+      const opened = await h.host.ensurePullRequest({
+        repository,
+        branch,
+        base: "main",
+        title: "First title",
+        body: "First body.",
+      });
+      if (opened.kind === "failed") throw new Error(opened.reason);
+      const kept = await h.host.ensurePullRequest({
+        repository,
+        branch,
+        base: "main",
+        title: "Second title",
+        body: "Second body.",
+      });
+      expect(kept).toEqual({
+        kind: "found",
+        number: opened.number,
+        url: opened.url,
+      });
+      expect(await h.text(repository, opened.number)).toEqual({
+        title: "First title",
+        body: "First body.",
+      });
+      const updated = await h.host.ensurePullRequest({
+        repository,
+        branch,
+        base: "main",
+        title: "Third title",
+        body: "## Checks\n\n- bun test: 12 pass",
+        update: true,
+      });
+      expect(updated).toEqual({
+        kind: "found",
+        number: opened.number,
+        url: opened.url,
+      });
+      expect(await h.text(repository, opened.number)).toEqual({
+        title: "Third title",
+        body: "## Checks\n\n- bun test: 12 pass",
+      });
+      expect((await h.pulls(repository)).length).toBe(1);
+    });
+
+    test("an update the host refuses still answers the pull request found, with its text as it was", async () => {
+      const h = await setup();
+      const repository = h.repository("acme", "shop");
+      const branch = "quatilo/art-6";
+      const opened = await h.host.ensurePullRequest({
+        repository,
+        branch,
+        base: "main",
+        title: "First title",
+        body: "First body.",
+      });
+      if (opened.kind === "failed") throw new Error(opened.reason);
+      h.refuseUpdates();
+      const again = await h.host.ensurePullRequest({
+        repository,
+        branch,
+        base: "main",
+        title: "Second title",
+        body: "Second body.",
+        update: true,
+      });
+      expect(again).toEqual({
+        kind: "found",
+        number: opened.number,
+        url: opened.url,
+      });
+      expect(await h.text(repository, opened.number)).toEqual({
+        title: "First title",
+        body: "First body.",
+      });
     });
 
     test("a host that fails answers failed, never a pull request", async () => {

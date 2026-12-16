@@ -5,6 +5,7 @@
 import { expect, test } from "bun:test";
 import {
   type ApiRefusal,
+  type ArtifactEvent,
   type ArtifactSummary,
   isApiRefusal,
   type ListQuery,
@@ -748,6 +749,7 @@ export function studioApiContract(
     const token = await signIn(api, "ana");
     const flows = ok(await api.flows(token));
     expect(flows.flows.map((f) => f.id).toSorted()).toEqual([
+      "brief",
       "follow",
       "form",
       "note",
@@ -755,6 +757,7 @@ export function studioApiContract(
       "pair-input",
     ]);
     expect(flows.flows.map((f) => [f.id, f.requires])).toEqual([
+      ["brief", []],
       ["follow", ["pair"]],
       ["form", []],
       ["note", []],
@@ -923,6 +926,237 @@ export function studioApiContract(
     expect(retry.code).toBe("round-not-failed");
   });
 
+  /**
+   * A brief whose draft ana filled and approved: the draft is finished and
+   * the review open, so the run still goes and no execution can hold the
+   * artifact (specs/110-reopen-step).
+   */
+  /** The artifact's activity from the start, followed until `until` holds for an event: Studio records it after the write answers. */
+  const activityUntil = async (
+    api: StudioApi,
+    token: string,
+    artifact: string,
+    until: (event: ArtifactEvent) => boolean,
+  ): Promise<readonly ArtifactEvent[]> => {
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), 5000);
+    const events: ArtifactEvent[] = [];
+    try {
+      for await (const event of api.artifactEventStream(
+        token,
+        artifact,
+        "0",
+        abort.signal,
+      )) {
+        if (isApiRefusal(event)) throw new Error(event.message);
+        events.push(event);
+        if (until(event)) break;
+      }
+    } finally {
+      clearTimeout(timeout);
+      abort.abort();
+    }
+    return events;
+  };
+
+  const draftedBrief = async (api: StudioApi, token: string) => {
+    const started = ok(await api.startFlowRun(token, "brief", null));
+    ok(
+      await api.saveInput(
+        token,
+        started.flowRun,
+        "draft",
+        "goal",
+        1,
+        "Sell gift cards",
+      ),
+    );
+    expect(
+      ok(await api.react(token, started.flowRun, "draft", 1, "approve")),
+    ).toEqual({ state: "finished" });
+    return started;
+  };
+
+  test("a finished step says who may reopen it, and a reopening is refused without a role, a reason or a finished step (specs/110-reopen-step)", async () => {
+    const api = await create();
+    const ana = await signIn(api, "ana");
+    const bea = await signIn(api, "bea");
+    const { artifact, flowRun } = await draftedBrief(api, ana);
+    const mine = ok(await api.step(ana, flowRun, "draft"));
+    expect(mine.reopen).toMatchObject({
+      canReopen: false,
+      reason: { code: "role-required" },
+    });
+    expect(mine.actions).not.toContain("reopen");
+    const read = ok(await api.artifact(ana, artifact));
+    expect(read.flowRuns[0]).toMatchObject({
+      state: "running",
+      reopened: null,
+      supersededBy: null,
+    });
+    expect(read.flowRuns[0]?.steps[0]?.reopen).toMatchObject({
+      canReopen: false,
+      reason: { code: "role-required" },
+    });
+    expect(read.flowRuns[0]?.steps[1]?.reopen).toBeUndefined();
+    const theirs = ok(await api.step(bea, flowRun, "draft"));
+    expect(theirs.reopen).toEqual({ canReopen: true });
+    expect(theirs.actions).toContain("reopen");
+    expect(ok(await api.step(bea, flowRun, "review")).reopen).toBeUndefined();
+    const role = refused(
+      await api.reopenStep(ana, flowRun, "draft", "The goal changed."),
+    );
+    expect([role.status, role.code]).toEqual([403, "role-required"]);
+    expect(
+      refused(await api.reopenStep(bea, flowRun, "draft", "  ")).status,
+    ).toBe(400);
+    expect(
+      refused(await api.reopenStep(bea, flowRun, "draft", "a".repeat(10_001)))
+        .status,
+    ).toBe(400);
+    expect(
+      refused(await api.reopenStep("no-such-token", flowRun, "draft", "Why"))
+        .code,
+    ).toBe("unauthenticated");
+    expect(
+      refused(await api.reopenStep(bea, flowRun, "nothing", "Why")).code,
+    ).toBe("not-found");
+    const open = refused(
+      await api.reopenStep(bea, flowRun, "review", "Too early"),
+    );
+    expect([open.status, open.code]).toEqual([409, "step-not-finished"]);
+  });
+
+  test("reopening supersedes the run and starts a new one from the step, with the next version (specs/110-reopen-step)", async () => {
+    const api = await create();
+    const ana = await signIn(api, "ana");
+    const bea = await signIn(api, "bea");
+    const { artifact, flowRun } = await draftedBrief(api, ana);
+    const reason = "The goal misses the corporate buyers.";
+    const answer = ok(await api.reopenStep(bea, flowRun, "draft", reason));
+    expect(answer.artifact).toBe(artifact);
+    expect(answer.flowRun).not.toBe(flowRun);
+    const read = ok(await api.artifact(bea, artifact));
+    const old = read.flowRuns.find((r) => r.id === flowRun);
+    const fresh = read.flowRuns.find((r) => r.id === answer.flowRun);
+    expect(old).toMatchObject({
+      ordinal: 1,
+      state: "superseded",
+      supersededBy: answer.flowRun,
+    });
+    expect(old?.steps.map((s) => s.reopen)).toEqual([undefined, undefined]);
+    expect(fresh).toMatchObject({
+      ordinal: 2,
+      state: "running",
+      startedBy: "bea",
+      supersededBy: null,
+      reopened: {
+        flowRun,
+        step: "draft",
+        reason,
+        by: "bea",
+        at: expect.any(String),
+      },
+    });
+    expect(fresh?.steps.map((s) => [s.id, s.state])).toEqual([
+      ["draft", "open"],
+      ["review", "waiting"],
+    ]);
+    expect(fresh?.steps[0]?.version).toBe(2);
+    const next = ok(await api.step(bea, answer.flowRun, "draft"));
+    expect(next.current?.number).toBe(2);
+    expect(next.history.map((h) => h.number)).toContain(1);
+    expect(next.reopen).toBeUndefined();
+    const before = ok(await api.step(bea, flowRun, "draft"));
+    expect(before.step.state).toBe("finished");
+    expect(before.reopen).toBeUndefined();
+    expect(before.actions).toEqual([]);
+    expect(ok(await api.step(bea, flowRun, "review")).actions).toEqual([]);
+    for (const late of [
+      await api.comment(bea, flowRun, "review", 1, "verdict", "Too late"),
+      await api.saveInput(bea, flowRun, "review", "verdict", 1, "Go"),
+    ])
+      expect([refused(late).status, refused(late).code]).toEqual([
+        409,
+        "flow-run-superseded",
+      ]);
+    expect(
+      refused(await api.reopenStep(bea, flowRun, "draft", "Once more")).code,
+    ).toBe("flow-run-not-newest");
+    const events = await activityUntil(
+      api,
+      bea,
+      artifact,
+      (e) => e.type === "flow-run.started" && e.flowRun === answer.flowRun,
+    );
+    const reopened = events.find((e) => e.type === "step.reopened");
+    expect(reopened).toMatchObject({
+      flowRun,
+      person: "bea",
+      step: "draft",
+      number: 1,
+      newFlowRun: answer.flowRun,
+    });
+    expect(reopened?.reason).toBeUndefined();
+    expect(events.filter((e) => e.type === "version.approval-lost")).toEqual([
+      expect.objectContaining({
+        flowRun,
+        step: "draft",
+        number: 1,
+        reopenedStep: "draft",
+        approvals: [expect.objectContaining({ person: "ana" })],
+      }),
+    ]);
+    const types = events.map((e) => e.type);
+    expect(
+      types.indexOf("flow-run.started", types.indexOf("step.reopened")),
+    ).toBeGreaterThan(types.indexOf("version.approval-lost"));
+    ok(
+      await api.saveInput(
+        ana,
+        answer.flowRun,
+        "draft",
+        "goal",
+        2,
+        "Sell gift cards to companies",
+      ),
+    );
+    expect(
+      ok(await api.react(ana, answer.flowRun, "draft", 2, "approve")),
+    ).toEqual({ state: "finished" });
+    const approved = (e: ArtifactEvent) =>
+      e.type === "version.approved" && e.flowRun === answer.flowRun;
+    expect(
+      (await activityUntil(api, bea, artifact, approved)).filter(approved),
+    ).toEqual([
+      expect.objectContaining({ person: "ana", step: "draft", number: 2 }),
+    ]);
+    const review = ok(await api.step(bea, answer.flowRun, "review"));
+    expect([review.step.state, review.current?.number]).toEqual(["open", 2]);
+    expect(ok(await api.step(bea, answer.flowRun, "draft")).reopen).toEqual({
+      canReopen: true,
+    });
+  });
+
+  test("an archived artifact's step cannot be reopened (specs/110-reopen-step)", async () => {
+    const api = await create();
+    const ana = await signIn(api, "ana");
+    const bea = await signIn(api, "bea");
+    const { artifact, flowRun } = await draftedBrief(api, ana);
+    expect(await api.archiveArtifact(bea, artifact)).toBeNull();
+    expect(ok(await api.step(bea, flowRun, "draft")).reopen).toMatchObject({
+      canReopen: false,
+      reason: { code: "artifact-archived" },
+    });
+    const archived = refused(
+      await api.reopenStep(bea, flowRun, "draft", "After all"),
+    );
+    expect([archived.status, archived.code]).toEqual([
+      409,
+      "artifact-archived",
+    ]);
+  });
+
   test("an artifact without execution runs has none to run again (specs/036-rerun-execution)", async () => {
     const api = await create();
     const token = await signIn(api, "ana");
@@ -1008,6 +1242,7 @@ export function studioApiContract(
       { id: "pair", name: "Pair", finished: false },
     ]);
     expect(await reasons(artifact)).toEqual([
+      ["brief", false, "flow-run-going", null],
       ["follow", false, "flow-run-going", null],
       ["form", false, "flow-run-going", null],
       ["note", false, "flow-run-going", null],
@@ -1021,6 +1256,7 @@ export function studioApiContract(
       { id: "pair", name: "Pair", finished: true },
     ]);
     expect(await reasons(artifact)).toEqual([
+      ["brief", true, null, null],
       ["follow", true, null, null],
       ["form", true, null, null],
       ["note", true, null, null],

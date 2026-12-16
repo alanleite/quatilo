@@ -90,6 +90,17 @@ export const orchestratorFactTypes = [
     ...pull,
     commit: z.string().min(1),
   }),
+  /**
+   * The Orchestrator closed an open pull request of the artifact's branch,
+   * with a comment, because a person reopened a step; `causedBy` names the
+   * `step.reopened` fact, and `executionRun` the artifact's latest
+   * execution run. `branchDeleted` says whether it also deleted the
+   * branch on the code host (specs/110-reopen-step).
+   */
+  orchestratorFact("pull-request.closed", {
+    ...pull,
+    branchDeleted: z.boolean(),
+  }),
   orchestratorFact("execution-run.cancelled", {
     kind: z.enum([
       "failed",

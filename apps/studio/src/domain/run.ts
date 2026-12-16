@@ -105,12 +105,25 @@ export type Round = Readonly<{
   items: readonly RoundItem[];
 }>;
 
+export type FlowRunState = "running" | "finished" | "superseded";
+
+/** Where a flow run a reopening started came from (specs/110-reopen-step). */
+export type Reopened = Readonly<{
+  /** The flow run it superseded. */
+  flowRun: string;
+  /** The index of the reopened step. */
+  step: number;
+  reason: string;
+}>;
+
 export type FlowRun = Readonly<{
   id: string;
   artifact: string;
   ordinal: number;
   flow: Flow;
-  state: "running" | "finished";
+  state: FlowRunState;
+  /** Null for a run a person started; set for a run a reopening started. */
+  reopened: Reopened | null;
   currentStep: number;
   startedBy: string;
   startedAt: string;
@@ -188,11 +201,12 @@ export type Change =
       flow: Flow;
       startedBy: string;
       startedAt: string;
+      reopened?: Reopened;
     }>
   | Readonly<{
       kind: "set-flow-run";
       id: string;
-      state: "running" | "finished";
+      state: FlowRunState;
       currentStep: number;
       finishedAt: string | null;
     }>
@@ -320,6 +334,7 @@ function applyOne(artifact: Artifact, change: Change): Artifact {
             ordinal: change.ordinal,
             flow: change.flow,
             state: "running",
+            reopened: change.reopened ?? null,
             currentStep: 0,
             startedBy: change.startedBy,
             startedAt: change.startedAt,
@@ -424,6 +439,14 @@ export const versionOf = (
     : run.versions.find(
         (v) => v.stepIndex === stepIndex && v.number === number,
       );
+
+/** The artifact's newest flow run, the only one a person may reopen. */
+export const newestRun = (artifact: Artifact): FlowRun | undefined =>
+  artifact.runs.reduce<FlowRun | undefined>(
+    (newest, run) =>
+      newest === undefined || run.ordinal > newest.ordinal ? run : newest,
+    undefined,
+  );
 
 /** `<flow run>/<step id>/<number>`: a version in a fact's envelope. */
 export const artifactVersion = (

@@ -61,6 +61,9 @@ test("implement: implement, validate with a skill and up to three returns, then 
   expect(implement?.limits).toEqual({ implement: 3 });
   expect(implement?.steps[2]?.onFail).toEqual({ backTo: "implement" });
   expect(implement?.restartRoles).toEqual(["engineering"]);
+  expect(implement?.pullRequest).toEqual({
+    titlePrefixes: { feature: "feat:", hotfix: "fix:" },
+  });
 });
 
 test("the services load in dependency order, on example repositories only", async () => {

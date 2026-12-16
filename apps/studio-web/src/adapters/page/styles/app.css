@@ -944,6 +944,60 @@ body {
   color: var(--cz-green-fg);
 }
 
+/* Reopening a finished step (specs/110-reopen-step). */
+.cz-ui .app-reopen {
+  margin-top: 22px;
+}
+.cz-ui .app-reopen__note {
+  margin: 0;
+  color: var(--cz-muted);
+}
+.cz-ui .app-reopen__form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cz-ui .app-reopen__form legend {
+  padding: 0;
+  font-weight: 650;
+  color: var(--cz-ink);
+}
+.cz-ui .app-reopen__warning {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--cz-amber-bg);
+  color: var(--cz-amber-fg);
+}
+.cz-ui .app-reopen__form .app-actions {
+  margin-top: 12px;
+}
+.cz-ui .app-reopened {
+  margin-top: 10px;
+}
+.cz-ui .app-reopened p {
+  margin: 0;
+}
+.cz-ui .app-reopened__reason {
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--cz-line);
+  color: var(--cz-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cz-ui .app-reopenings ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cz-ui .app-reopenings .app-note {
+  margin-top: 8px;
+}
+
 .cz-ui .app-run-ended,
 .cz-ui .app-run-cause {
   margin-top: 6px;

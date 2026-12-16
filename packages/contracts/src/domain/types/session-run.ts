@@ -6,6 +6,7 @@ import {
   modelPattern,
   prepareModes,
   previewPorts,
+  pullRequestText,
   safeNamePattern,
 } from "../runner/step-request";
 import { modelChoice, sessionImage, thinking } from "../workspace/models";
@@ -62,6 +63,8 @@ export const sessionRun = defineEventType({
           .strictObject({
             branch: z.string().max(200).regex(branchNamePattern),
             prepare: z.enum(prepareModes).optional(),
+            /** The title, links and footer of the pull requests it ensures (spec 110). */
+            pullRequest: pullRequestText.optional(),
           })
           .optional(),
         readCode: z

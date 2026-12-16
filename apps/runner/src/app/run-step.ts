@@ -17,11 +17,15 @@ import {
   needsPullRequest,
   type Prepared,
   type Published,
+  parsePullRequestFile,
+  pullRequestFile,
+  pullRequestFileMaxBytes,
   pullRequestText,
   readCodeProblems,
   repositoriesFile,
   repositoriesFilePath,
   type Service,
+  type SessionPullRequest,
   shouldPush,
   targetsOf,
 } from "../domain/code.ts";
@@ -60,7 +64,7 @@ import type {
   WorkClaim,
 } from "../domain/observed.ts";
 import { decideOutcome } from "../domain/outcome.ts";
-import { decideOutput } from "../domain/output.ts";
+import { decideOutput, filesFolder } from "../domain/output.ts";
 import {
   type ModelRef,
   maskedMessage,
@@ -1200,7 +1204,17 @@ async function publish(
     });
   }
 
-  const text = pullRequestText({ run, branch });
+  const pullRequest = request.code?.pullRequest;
+  const text = pullRequestText({
+    run,
+    branch,
+    ...(pullRequest === undefined
+      ? {}
+      : {
+          pullRequest,
+          session: await sessionPullRequest(input, state.output),
+        }),
+  });
   const withPulls: Published[] = [];
   for (const [i, repository] of state.prepared.entries()) {
     const entry = published[i] as Published;
@@ -1239,6 +1253,25 @@ async function publish(
   }
   see("publish", "published");
   state.code = codeReport(branch, state.prepared, withPulls);
+}
+
+/**
+ * What the session wrote in `output/files/pull-request.json` (spec 110), read
+ * from the collected output: null when it wrote none, the file is too large,
+ * cannot be read or is invalid. It never fails the step.
+ */
+async function sessionPullRequest(
+  input: RunInput,
+  output: RunOutput | null,
+): Promise<SessionPullRequest | null> {
+  const listed = output?.files.find((f) => f.path === pullRequestFile);
+  if (listed === undefined || listed.size > pullRequestFileMaxBytes)
+    return null;
+  const bytes = await input.ports.runFolders.readOutput(
+    runName({ runId: input.request.runId, attempt: input.request.attempt }),
+    `${filesFolder}/${pullRequestFile}`,
+  );
+  return bytes === "failed" ? null : parsePullRequestFile(bytes);
 }
 
 /** Hashes and stores every file under output/files/ (FR-027, FR-028). */

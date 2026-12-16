@@ -177,5 +177,58 @@ export const tagsChanged = (
     tags: [...input.tags],
   });
 
-export const flowRunFinished = (env: Envelope) =>
-  fact("flow-run.finished", env, { flow: env.run.flow.id });
+/** The last step finished; `title` is the artifact's title then, which the Orchestrator names pull requests by. */
+export const flowRunFinished = (env: Envelope, title: string | null) =>
+  fact("flow-run.finished", env, { flow: env.run.flow.id, title });
+
+/** A person reopened a finished step of the run, which a new run supersedes (specs/110-reopen-step). */
+export const stepReopened = (
+  env: Envelope,
+  input: Readonly<{
+    stepIndex: number;
+    number: number;
+    reason: string;
+    roles: readonly string[];
+    newFlowRun: string;
+  }>,
+) =>
+  fact(
+    "step.reopened",
+    env,
+    {
+      step: stepId(env.run, input.stepIndex),
+      number: input.number,
+      reason: input.reason,
+      roles: [...input.roles],
+      newFlowRun: input.newFlowRun,
+    },
+    input,
+  );
+
+/** A reopening took the approval of a finished step's version away. */
+export const approvalLost = (
+  env: Envelope,
+  input: Readonly<{
+    stepIndex: number;
+    number: number;
+    reopenedStep: number;
+    approvals: readonly Readonly<{
+      person: string;
+      roles: readonly string[];
+    }>[];
+  }>,
+) =>
+  fact(
+    "version.approval-lost",
+    env,
+    {
+      step: stepId(env.run, input.stepIndex),
+      number: input.number,
+      reopenedStep: stepId(env.run, input.reopenedStep),
+      approvals: input.approvals.map((a) => ({
+        person: a.person,
+        roles: [...a.roles],
+      })),
+    },
+    input,
+  );
