@@ -84,7 +84,7 @@ const classes: Case[] = [
   ),
   failing(
     "no-class",
-    ".opencode/pstack/default.ts",
+    "scripts/default.ts",
     "export default class {}\n",
     "default class",
   ),

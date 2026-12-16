@@ -10,9 +10,11 @@ templates, scripts and workflows in .specify/ include material derived from
 that release and adapted for Quatilo. The MIT text is in .specify/LICENSE.
 
 pstack 0.15.50 — Copyright (c) 2026 Lauren Tan (MIT).
-The upstream source and local changes are recorded in .opencode/skills/pstack/
-PROVENANCE.md and in the create-verification-skill and
-maintain-verification-skill provenance files. Each copy retains its LICENSE.
+https://github.com/cursor/plugins/tree/eb55343ae3a4756eb49fee9367d1e870992414b4/pstack
+The skills in .opencode/skills/create-verification-skill and
+.opencode/skills/maintain-verification-skill are adapted from that release.
+Each retains its LICENSE and records its upstream source and local changes in
+its PROVENANCE.md.
 
 Geist — Copyright 2024 The Geist Project Authors (SIL Open Font License 1.1).
 https://github.com/vercel/geist-font

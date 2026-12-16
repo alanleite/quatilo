@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 
 export const isTest = (file: string) =>
@@ -129,10 +129,7 @@ export function readFiles(root: string): Record<string, string> {
         tree[relative(root, path)] = readFileSync(path, "utf8");
     }
   };
-  for (const dir of [".", ".opencode/pstack"]) {
-    const path = join(root, dir);
-    if (existsSync(path)) walk(path);
-  }
+  walk(root);
   return tree;
 }
 

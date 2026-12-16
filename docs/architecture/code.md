@@ -230,4 +230,4 @@ export function ticketsContract(create: () => Promise<Tickets>) {
 ## Repository tooling
 
 **Outside the layout**\
-`scripts/` and `.opencode/pstack` hold the repository's tooling, not a component or a package: they follow no layer layout, and only the rules of [Functions, not classes](#functions-not-classes) apply there.
+`scripts/` holds the repository's tooling, not a component or a package: it follows no layer layout, and only the rules of [Functions, not classes](#functions-not-classes) apply there.

@@ -29,7 +29,6 @@ export const checks: readonly { script: string; fast?: string | null }[] = [
   { script: "test", fast: "test:fast" },
   { script: "docs:check", fast: null },
   { script: "skills:check" },
-  { script: "pstack:models:test" },
 ];
 
 /** The most each run may take, in seconds of wall time; How we work says why. */
