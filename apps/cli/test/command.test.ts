@@ -90,14 +90,13 @@ describe("quatilo arguments", () => {
     ])
       expect(isArgumentsRefused(parseCommand(["upgrade", ...args]))).toBe(true);
   });
-  test("upgrade follows a channel or installs an exact version", () => {
+  test("upgrade installs the highest or an exact version", () => {
     const commit = "a".repeat(40);
-    expect(parseCommand(["upgrade", "--channel", "test"])).toEqual({
+    expect(parseCommand(["upgrade"])).toEqual({
       command: "upgrade",
       data: null,
       from: null,
       force: false,
-      channel: "test",
     });
     expect(
       parseCommand(["upgrade", "--version", "v0.1.0", "--data", "d"]),
@@ -108,25 +107,16 @@ describe("quatilo arguments", () => {
       force: false,
       version: "v0.1.0",
     });
-    expect(
-      parseCommand(["upgrade", "--version", `release-${commit}`]),
-    ).toMatchObject({
-      version: `release-${commit}`,
-    });
     for (const args of [
-      ["--channel", "beta"],
-      ["--channel", ""],
-      ["--channel"],
-      ["--channel", "--force", "test"],
+      ["--channel", "test"],
+      ["--channel", "stable"],
+      ["--version", `release-${commit}`],
       ["--version", "0.1.0"],
       ["--version", "v0.1"],
       ["--version", "v0.1.0-rc.1"],
       ["--version", "release-abc"],
       ["--version", "--force", "v0.1.0"],
-      ["--channel", "test", "--version", "v0.1.0"],
-      ["--channel", "stable", "--from", "bundle"],
       ["--version", "v0.1.0", "--from", "bundle"],
-      ["--channel", "test", "--channel", "stable"],
     ])
       expect(isArgumentsRefused(parseCommand(["upgrade", ...args]))).toBe(true);
   });

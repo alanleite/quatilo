@@ -12,8 +12,8 @@ With Docker running and `jq` and the GitHub CLI installed:
 curl -fsSL https://raw.githubusercontent.com/alanleite/quatilo/main/install.sh | sh
 ```
 
-It installs the newest stable version; `sh -s -- --channel test` installs the
-newest build of `main`. See [Installing](docs/architecture/distribution.md#installing)
+It installs the newest version; `sh -s -- --version vX.Y.Z` installs an exact
+one. See [Installing](docs/architecture/distribution.md#installing)
 for supported platforms, options and manual verification.
 
 ## Try Studio with the Runner

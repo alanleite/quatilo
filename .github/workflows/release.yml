@@ -1,4 +1,4 @@
-name: Publish release
+name: Release
 
 on:
   push:
@@ -7,6 +7,11 @@ on:
     # GitHub does not evaluate path filters for tag pushes.
     paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
+    inputs:
+      rehearse:
+        description: Rehearse publishing this vX.Y.Z from the chosen branch, without a tag; nothing is published
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -17,12 +22,12 @@ concurrency:
 
 jobs:
   identify:
-    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && !github.event.repository.fork && (github.repository == 'alanleite/quatilo' || vars.PUBLISH_RELEASES == 'true')
+    if: "!github.event.repository.fork && (github.repository == 'alanleite/quatilo' || vars.PUBLISH_RELEASES == 'true')"
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
-      channel: ${{ steps.release.outputs.channel }}
+      mode: ${{ steps.release.outputs.mode }}
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
     steps:
@@ -38,6 +43,7 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_REHEARSAL: ${{ inputs.rehearse }}
         run: bun scripts/release-version.ts
 
   build:
@@ -88,17 +94,12 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  publish:
+  prove:
     needs: [identify, build]
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    concurrency:
-      group: release-publication
-      queue: max
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,6 +123,112 @@ jobs:
             "$linux/bundle/manifest.json" "$linux/quatilo-linux-x64.tar.gz" \
             "$arm/bundle/manifest.json" "$arm/quatilo-linux-arm64.tar.gz" \
             "$linux/release.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-index
+          path: artifacts/linux-x64/release.json
+          if-no-files-found: error
+      - name: Download the preceding published Linux bundle
+        id: predecessor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE_RELEASE: ${{ github.event.repository.private }}
+          RELEASE_TAG: ${{ needs.identify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p previous/bundle previous/source
+          gh api --paginate --slurp -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/releases?per_page=100" > previous/releases.json
+          first=()
+          if [[ "$PRIVATE_RELEASE" == "false" ]]; then
+            first=(--allow-first)
+          fi
+          predecessor="$(bun scripts/release-predecessor.ts "$RELEASE_TAG" "$GITHUB_SHA" previous/releases.json "${first[@]}")"
+          read -r tag previous_commit <<< "$predecessor"
+          if [[ "$tag" == "-" ]]; then
+            previous_commit="-"
+            workspace_commit="$GITHUB_SHA"
+          else
+            workspace_commit="$previous_commit"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir previous/bundle --pattern release.json --pattern quatilo-linux-x64.tar.gz
+            if [[ "$PRIVATE_RELEASE" == "false" ]]; then
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir previous/bundle --pattern release.evidence
+              verification_bundle="$RUNNER_TEMP/preceding-release-evidence.jsonl"
+              cp previous/bundle/release.evidence "$verification_bundle"
+              for artifact in release.json quatilo-linux-x64.tar.gz; do
+                gh attestation verify "previous/bundle/$artifact" --bundle "$verification_bundle" \
+                  --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+                  --source-ref "refs/tags/$tag" --source-digest "$previous_commit" \
+                  --signer-digest "$previous_commit" --deny-self-hosted-runners
+              done
+            fi
+          fi
+          git archive "$workspace_commit" examples/workspace apps/runner/package.json \
+            | tar -x --exclude=examples/workspace/plugins -C previous/source
+          echo "commit=$previous_commit" >> "$GITHUB_OUTPUT"
+      - name: Prove an installed Linux upgrade
+        env:
+          PREVIOUS_COMMIT: ${{ steps.predecessor.outputs.commit }}
+        run: |
+          set -euo pipefail
+          uid="$(id -u)"
+          sudo loginctl enable-linger "$(id -un)"
+          sudo systemctl start "user@$uid.service"
+          export XDG_RUNTIME_DIR="/run/user/$uid"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          systemctl --user show-environment > /dev/null
+          bun run --cwd previous/source/apps/runner runner:image
+          bun run runner:image
+          bun apps/cli/test/integration/release-upgrade-proof.ts previous/bundle "$PREVIOUS_COMMIT" artifacts/linux-x64 "$GITHUB_SHA" previous/source/examples/workspace
+      - name: Rehearse the publication without writing
+        if: needs.identify.outputs.mode == 'rehearsal'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ runner.temp }}/release-notes.md
+          RELEASE_TAG: ${{ needs.identify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mac=artifacts/darwin-arm64
+          linux=artifacts/linux-x64
+          arm=artifacts/linux-arm64
+          printf 'Rehearsal of %s from %s; a version tag carries the real notes.\n' "$RELEASE_TAG" "$GITHUB_SHA" > "$RELEASE_NOTES"
+          bun scripts/release-publish.ts --rehearsal "$linux/release.json" "$mac/quatilo-darwin-arm64.tar.gz" "$linux/quatilo-linux-x64.tar.gz" "$arm/quatilo-linux-arm64.tar.gz"
+
+  publish:
+    needs: [identify, build, prove]
+    if: needs.identify.outputs.mode == 'stable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: release-publication
+      queue: max
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: artifacts
+      - name: Verify the proven bundles
+        run: |
+          set -euo pipefail
+          mac=artifacts/darwin-arm64
+          linux=artifacts/linux-x64
+          arm=artifacts/linux-arm64
+          bun scripts/release-index.ts \
+            "$mac/bundle/manifest.json" "$mac/quatilo-darwin-arm64.tar.gz" \
+            "$linux/bundle/manifest.json" "$linux/quatilo-linux-x64.tar.gz" \
+            "$arm/bundle/manifest.json" "$arm/quatilo-linux-arm64.tar.gz" \
+            "$linux/release.json"
+          cmp "$linux/release.json" artifacts/release-index/release.json
       - name: Attest the bundles and the index
         if: ${{ !github.event.repository.private }}
         id: provenance
@@ -160,70 +267,21 @@ jobs:
               --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" \
               --signer-digest "$GITHUB_SHA" --deny-self-hosted-runners
           done
-      - name: Download the preceding published Linux bundle
-        id: predecessor
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PRIVATE_RELEASE: ${{ github.event.repository.private }}
-          RELEASE_TAG: ${{ needs.identify.outputs.tag }}
-        run: |
-          set -euo pipefail
-          mkdir -p previous/bundle previous/source
-          gh api --paginate --slurp -H 'Cache-Control: no-cache' "repos/$GITHUB_REPOSITORY/releases?per_page=100" > previous/releases.json
-          first=()
-          if [[ "$PRIVATE_RELEASE" == "false" ]]; then
-            first=(--allow-first)
-          fi
-          predecessor="$(bun scripts/release-predecessor.ts "$RELEASE_TAG" "$GITHUB_SHA" previous/releases.json "${first[@]}")"
-          read -r tag previous_commit <<< "$predecessor"
-          if [[ "$tag" == "-" ]]; then
-            previous_commit="-"
-            workspace_commit="$GITHUB_SHA"
-          else
-            workspace_commit="$previous_commit"
-            ref=refs/heads/main
-            if [[ "$tag" == v* ]]; then
-              ref="refs/tags/$tag"
-            fi
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir previous/bundle --pattern release.json --pattern quatilo-linux-x64.tar.gz
-            if [[ "$PRIVATE_RELEASE" == "false" ]]; then
-              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir previous/bundle --pattern release.evidence
-              verification_bundle="$RUNNER_TEMP/preceding-release-evidence.jsonl"
-              cp previous/bundle/release.evidence "$verification_bundle"
-              for artifact in release.json quatilo-linux-x64.tar.gz; do
-                gh attestation verify "previous/bundle/$artifact" --bundle "$verification_bundle" \
-                  --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
-                  --source-ref "$ref" --source-digest "$previous_commit" \
-                  --signer-digest "$previous_commit" --deny-self-hosted-runners
-              done
-            fi
-          fi
-          git archive "$workspace_commit" examples/workspace apps/runner/package.json \
-            | tar -x --exclude=examples/workspace/plugins -C previous/source
-          echo "commit=$previous_commit" >> "$GITHUB_OUTPUT"
-      - name: Prove an installed Linux upgrade
-        env:
-          PREVIOUS_COMMIT: ${{ steps.predecessor.outputs.commit }}
-        run: |
-          set -euo pipefail
-          uid="$(id -u)"
-          sudo loginctl enable-linger "$(id -un)"
-          sudo systemctl start "user@$uid.service"
-          export XDG_RUNTIME_DIR="/run/user/$uid"
-          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-          systemctl --user show-environment > /dev/null
-          bun run --cwd previous/source/apps/runner runner:image
-          bun run runner:image
-          bun apps/cli/test/integration/release-upgrade-proof.ts previous/bundle "$PREVIOUS_COMMIT" artifacts/linux-x64 "$GITHUB_SHA" previous/source/examples/workspace
       - name: Publish the corresponding runtime source
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun scripts/runtime-sources-archive.ts publish
+      - name: Read the notes from the annotated tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.identify.outputs.tag }}
+        run: bun scripts/release-notes.ts "$RELEASE_TAG" "$RUNNER_TEMP/release-notes.md"
       - name: Publish the verified release
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLIC_RELEASES_ENABLED: ${{ vars.PUBLISH_RELEASES }}
           PRIVATE_RELEASE: ${{ github.event.repository.private }}
+          RELEASE_NOTES: ${{ runner.temp }}/release-notes.md
         run: |
           set -euo pipefail
           mac=artifacts/darwin-arm64

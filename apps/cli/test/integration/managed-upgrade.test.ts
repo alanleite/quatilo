@@ -36,7 +36,7 @@ for (const { healthy, force, timeout, verified, channel } of [
   { healthy: false, force: false, timeout: true, verified: true },
   { healthy: true, force: false, timeout: false, verified: false },
 ]) {
-  test(`the composed command ${!verified ? "refuses unverified bytes" : healthy ? "switches" : "rolls back"} a disposable installation (${force ? "force" : timeout ? "timeout" : "drain"}${channel ? `, --channel ${channel}` : ""})`, async () => {
+  test(`the composed command ${!verified ? "refuses unverified bytes" : healthy ? "switches" : "rolls back"} a disposable installation (${force ? "force" : timeout ? "timeout" : "drain"}${channel ? `, recorded ${channel} channel` : ""})`, async () => {
     const base = await mkdtemp(join(tmpdir(), "quatilo-managed-"));
     const data = join(base, "data");
     const versions = join(data, "versions");
@@ -75,6 +75,7 @@ for (const { healthy, force, timeout, verified, channel } of [
     const settings = {
       version: 1,
       repository: "synthetic/quatilo",
+      ...(channel ? { channel } : {}),
       workspace,
       credentials,
       manager: "systemd",
@@ -188,13 +189,7 @@ for (const { healthy, force, timeout, verified, channel } of [
       });
       const requests: unknown[] = [];
       const result = await main(
-        [
-          "upgrade",
-          "--data",
-          data,
-          ...(force ? ["--force"] : []),
-          ...(channel ? ["--channel", channel] : []),
-        ],
+        ["upgrade", "--data", data, ...(force ? ["--force"] : [])],
         {
           platform: "linux-x64",
           source: {
@@ -253,8 +248,8 @@ for (const { healthy, force, timeout, verified, channel } of [
       expect(result).toBe(verified && healthy ? 0 : 1);
       expect(requests).toEqual([
         {
-          selection: { kind: "channel", channel: channel ?? "stable" },
-          saved: channel === "test" ? "test" : undefined,
+          selection: { kind: "newest" },
+          saved: channel,
         },
       ]);
       expect(messages.at(-1)).toBe(

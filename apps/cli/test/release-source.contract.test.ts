@@ -15,7 +15,7 @@ releaseSourceContract("fake", async () => {
     source: createFakeReleaseSource(input),
     request: {
       ...input,
-      selection: { kind: "channel", channel: "stable" } as const,
+      selection: { kind: "newest" } as const,
     },
     newestCommit: input.commit,
     close: async () => {},

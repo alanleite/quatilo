@@ -30,7 +30,8 @@ export type Publisher = Readonly<{
         assets: Readonly<Record<string, string>>;
       }>
   >;
-  createDraft: (target: Target) => Promise<boolean>;
+  /** Creates the draft with `notes` as its description. */
+  createDraft: (target: Target, notes: string) => Promise<boolean>;
   upload: (tag: string, name: string, bytes: Uint8Array) => Promise<boolean>;
   publish: (target: Target) => Promise<boolean>;
   /** Whether the release `tag` is published with an uploaded `asset`. */
@@ -56,6 +57,8 @@ export async function publishRelease(
     mac: Uint8Array;
     linux: Uint8Array;
     arm: Uint8Array;
+    /** The release description; a default names the version and commit. */
+    notes?: string;
   }>,
 ): Promise<
   | Readonly<{ kind: "published" | "already-published" }>
@@ -177,7 +180,10 @@ export async function publishRelease(
         : { kind: "refused" };
     let remote = initial;
     if (remote.kind === "missing") {
-      if (!(await publisher.createDraft(target)))
+      const notes =
+        input.notes?.trim() ||
+        `Quatilo ${target.prerelease ? "test build" : tag} from ${target.commit}.`;
+      if (!(await publisher.createDraft(target, notes)))
         return { kind: "failed", reason: "could not create draft" };
       remote = await publisher.inspect(target);
     }
@@ -369,7 +375,7 @@ export function githubPublisher(
         assets,
       };
     },
-    async createDraft({ tag, commit, prerelease }) {
+    async createDraft({ tag, commit, prerelease }, notes) {
       const result = await gh([
         "api",
         "--method",
@@ -382,7 +388,7 @@ export function githubPublisher(
         "-f",
         `name=${tag}`,
         "-f",
-        `body=Quatilo ${prerelease ? "test build" : tag} from ${commit}.`,
+        `body=${notes}`,
         "-F",
         "draft=true",
         "-F",
@@ -453,9 +459,57 @@ export function githubPublisher(
   };
 }
 
+/**
+ * A publisher for a rehearsal: it reads GitHub as the real one does and logs
+ * each write instead of making it, keeping the state the writes would leave.
+ */
+export function rehearsalPublisher(
+  real: Publisher,
+  log: (line: string) => void,
+): Publisher {
+  let draft: { commit: string; assets: Record<string, string> } | null = null;
+  let published = false;
+  return {
+    async inspect(target) {
+      if (!draft) return real.inspect(target);
+      return {
+        kind: published ? "published" : "draft",
+        commit: draft.commit,
+        assets: { ...draft.assets },
+      };
+    },
+    async createDraft(target, notes) {
+      draft = { commit: target.commit, assets: Object.create(null) };
+      log(
+        `would create the draft ${target.tag} at ${target.commit}${target.prerelease ? " as a pre-release" : ""}, with these notes:\n${notes}`,
+      );
+      return true;
+    },
+    async upload(tag, name, bytes) {
+      if (!draft) return false;
+      draft.assets[name] =
+        `sha256:${new Bun.CryptoHasher("sha256").update(bytes).digest("hex")}`;
+      log(`would upload ${name} (${bytes.length} bytes) to ${tag}`);
+      return true;
+    },
+    async publish(target) {
+      if (!draft) return false;
+      published = true;
+      log(
+        `would publish ${target.tag}${target.prerelease ? "" : " and mark it Latest"}`,
+      );
+      return true;
+    },
+    hasPublishedAsset: real.hasPublishedAsset,
+  };
+}
+
 if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const rehearsal = args[0] === "--rehearsal";
   const [indexPath, macPath, linuxPath, armPath, evidencePath, ...extra] =
-    process.argv.slice(2);
+    rehearsal ? args.slice(1) : args;
+  const notesPath = process.env.RELEASE_NOTES;
   const repository = process.env.GITHUB_REPOSITORY;
   const commit = process.env.GITHUB_SHA;
   const ref = process.env.GITHUB_REF;
@@ -470,11 +524,12 @@ if (import.meta.main) {
       !repository ||
       (repository !== "alanleite/quatilo" &&
         process.env.PUBLIC_RELEASES_ENABLED !== "true") ||
-      (process.env.PRIVATE_RELEASE !== "true" && !evidencePath) ||
+      (!rehearsal && process.env.PRIVATE_RELEASE !== "true" && !evidencePath) ||
       !commit ||
+      !notesPath ||
       !process.env.GH_TOKEN
     )
-      throw new Error("publication requires the main release workflow");
+      throw new Error("publication requires the release workflow");
     const indexFile = Bun.file(indexPath);
     if (indexFile.size > 1024 * 1024)
       throw new Error("release index exceeds the limit");
@@ -482,10 +537,15 @@ if (import.meta.main) {
     const parsed = readRelease(JSON.parse(new TextDecoder().decode(index)));
     if (parsed.kind !== "release" || parsed.value.commit !== commit)
       throw new Error("release source does not match the workflow commit");
-    if (ref !== attestationRef(parsed.value.version))
-      throw new Error(
-        "a test build publishes only from main and a version only from its tag",
-      );
+    if (parsed.value.version === undefined)
+      throw new Error("only a version is published; a build of main is not");
+    if (!rehearsal && ref !== attestationRef(parsed.value.version))
+      throw new Error("a version publishes only from its tag");
+    const notesFile = Bun.file(notesPath);
+    if (notesFile.size > 100_000)
+      throw new Error("release notes exceed the limit");
+    const notes = (await notesFile.text()).trim();
+    if (!notes) throw new Error("release notes are empty");
     const archives = [
       Bun.file(macPath),
       Bun.file(linuxPath),
@@ -501,8 +561,11 @@ if (import.meta.main) {
       throw new Error("release provenance evidence is missing or too large");
     const temporary = await mkdtemp(join(tmpdir(), "quatilo-publish-"));
     try {
+      const github = githubPublisher(repository, temporary);
       const result = await publishRelease(
-        githubPublisher(repository, temporary),
+        rehearsal
+          ? rehearsalPublisher(github, (line) => console.log(line))
+          : github,
         undefined,
         {
           repository,
@@ -513,10 +576,11 @@ if (import.meta.main) {
           mac: await archives[0].bytes(),
           linux: await archives[1].bytes(),
           arm: await archives[2].bytes(),
+          notes,
         },
       );
       console.log(
-        `Release ${releaseTag(parsed.value)}: ${result.kind}${"reason" in result && result.reason ? ` (${result.reason})` : ""}`,
+        `Release ${releaseTag(parsed.value)}: ${result.kind}${"reason" in result && result.reason ? ` (${result.reason})` : ""}${rehearsal ? " in a rehearsal; nothing was written" : ""}`,
       );
       if (!["published", "already-published"].includes(result.kind))
         process.exitCode = 1;

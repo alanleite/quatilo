@@ -8,7 +8,6 @@ import {
   serviceAddress,
   serviceOn,
 } from "../domain/installation-settings";
-import type { Channel } from "../domain/version";
 import { files } from "./files";
 import { privateRoot, syncDirectory } from "./private-root";
 
@@ -103,20 +102,6 @@ export function updateReleaseRepository(
     ...settings,
     repository,
   });
-}
-
-/** Records the channel `upgrade` follows: "test", or stable by removing the field. */
-export function updateReleaseChannel(
-  root: string,
-  settings: InstallationSettings,
-  channel: Channel,
-): Promise<void> {
-  const { channel: _, ...rest } = settings;
-  return updateInstallationSettings(
-    root,
-    settings,
-    channel === "test" ? { ...rest, channel } : rest,
-  );
 }
 
 /** Records the log rotation agent added to an installation that lacked one. */

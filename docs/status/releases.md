@@ -42,7 +42,7 @@ attested bundles for Linux x64, Linux arm64 and macOS arm64. The
 [install script](/architecture/distribution#the-install-script) verifies the
 download and installs it; each installation upgrades with `quatilo upgrade`.
 While versions are 0.x a minor version may make incompatible changes, as
-[Versions and channels](/architecture/distribution#versions-and-channels)
+[Versions](/architecture/distribution#versions)
 describes. [Build status](/status/build#distribution) records the
 verification of the CLI and release workflow.
 

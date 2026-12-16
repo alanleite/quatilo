@@ -249,18 +249,17 @@ async function run(
 
 const policy = (tag: string) => {
   const { commit } = release(tag);
-  const ref = tag.startsWith("v") ? `refs/tags/${tag}` : "refs/heads/main";
-  return `|--bundle|release-evidence.jsonl|--hostname|github.com|--repo|${repository}|--signer-workflow|${repository}/.github/workflows/release.yml|--source-ref|${ref}|--source-digest|${commit}|--signer-digest|${commit}|--deny-self-hosted-runners`;
+  return `|--bundle|release-evidence.jsonl|--hostname|github.com|--repo|${repository}|--signer-workflow|${repository}/.github/workflows/release.yml|--source-ref|refs/tags/${tag}|--source-digest|${commit}|--signer-digest|${commit}|--deny-self-hosted-runners`;
 };
 
 scenario(
-  "piped install takes the highest stable version, skips pre-releases and checks both attestations",
+  "piped install takes the highest version, skips pre-releases and builds of main, and checks both attestations",
   async (f, shell) => {
     const result = await run(
       f,
       shell,
       {},
-      ["--no-studio-web", "--channel", "stable", "--port", "4319"],
+      ["--no-studio-web", "--port", "4319"],
       true,
     );
     expect(result).toMatchObject({ code: 0 });
@@ -278,25 +277,9 @@ scenario(
 );
 
 scenario(
-  "the test channel takes the newest build of main, pre-release or not",
-  async (f, shell) => {
-    const result = await run(f, shell, {}, ["--channel=test"]);
-    expect(result.code).toBe(0);
-    const tag = `release-${"b".repeat(40)}`;
-    expect(result.events).toContain(
-      `gh|attestation|verify|quatilo-linux-x64.tar.gz${policy(tag)}`,
-    );
-    expect(result.requests).toContain("/assets/21");
-    expect(result.events).toContain(
-      `quatilo|install --data ${f.data}/install --workspace ${f.data}/workspace --credentials ${f.data}/credentials\n`,
-    );
-  },
-);
-
-scenario(
   "an exact version is fetched by tag, with the token on every GitHub request",
   async (f, shell) => {
-    const tag = `release-${"a".repeat(40)}`;
+    const tag = "v0.9.0";
     const result = await run(
       f,
       shell,
@@ -310,22 +293,22 @@ scenario(
       "Authorization: Bearer fixture_token",
       "/assets/3",
       "Authorization: Bearer fixture_token",
-      "/assets/10",
+      "/assets/30",
       "Authorization: Bearer fixture_token",
-      "/assets/12",
+      "/assets/32",
     ]);
     expect(result.events).toContain(
       `gh|attestation|verify|release.json${policy(tag)}`,
     );
-    const stable = await run(
+    const other = await run(
       f,
       shell,
       { QUATILO_ROOT: join(f.home, "second") },
-      ["--version=v0.9.0"],
+      ["--version=v0.10.0"],
     );
-    expect(stable.code).toBe(0);
-    expect(stable.events).toContain(
-      `gh|attestation|verify|release.json${policy("v0.9.0")}`,
+    expect(other.code).toBe(0);
+    expect(other.events).toContain(
+      `gh|attestation|verify|release.json${policy("v0.10.0")}`,
     );
   },
 );
@@ -335,7 +318,7 @@ scenario(
   async (f, shell) => {
     expect(await run(f, shell, {}, ["--version", "v0.11.0"])).toMatchObject({
       code: 1,
-      errors: expect.stringContaining("not a published release"),
+      errors: expect.stringContaining("not a published version"),
       events: "",
     });
     const path = join(f.root, "30");
@@ -350,7 +333,7 @@ scenario(
 );
 
 scenario(
-  "without a stable version the default refuses and names the test channel",
+  "without a published version the default refuses, even with builds of main",
   async (f, shell) => {
     const path = join(f.root, "list");
     const listing = await Bun.file(path).json();
@@ -364,20 +347,21 @@ scenario(
     );
     expect(await run(f, shell)).toMatchObject({
       code: 1,
-      errors: expect.stringContaining("--channel test"),
+      errors: expect.stringContaining("No Quatilo version is published"),
       events: "",
     });
   },
 );
 
-scenario("refuses invalid channel and version options", async (f, shell) => {
+scenario("refuses --channel and invalid versions", async (f, shell) => {
   for (const [args, diagnostic] of [
-    [["--channel", "beta"], "stable or test"],
-    [["--channel", "test", "--version", "v0.9.0"], "exclude each other"],
+    [["--channel", "test"], "omit --channel"],
+    [["--channel=stable"], "omit --channel"],
+    [["--version", `release-${"a".repeat(40)}`], "vMAJOR.MINOR.PATCH"],
     [["--version", "v1"], "vMAJOR.MINOR.PATCH"],
     [["--version", "v01.2.3"], "vMAJOR.MINOR.PATCH"],
     [["--version"], "needs a value"],
-    [["--channel=test", "--channel=stable"], "given twice"],
+    [["--version=v0.9.0", "--version=v0.10.0"], "given twice"],
   ] as const) {
     expect(await run(f, shell, {}, [...args])).toMatchObject({
       code: 1,

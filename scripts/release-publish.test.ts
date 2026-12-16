@@ -20,6 +20,7 @@ import {
   githubPublisher,
   type Publisher,
   publishRelease,
+  rehearsalPublisher,
   type Target,
 } from "./release-publish";
 
@@ -87,6 +88,7 @@ async function fixture(
   let published = false;
   let exists = false;
   const sources = { published: true };
+  const drafts: string[] = [];
   const publisher: Publisher = {
     async inspect(target) {
       targets.push(target);
@@ -98,8 +100,9 @@ async function fixture(
           }
         : { kind: "missing" };
     },
-    async createDraft() {
+    async createDraft(_target, notes) {
       calls.push("draft");
+      drafts.push(notes);
       exists = true;
       return true;
     },
@@ -127,6 +130,7 @@ async function fixture(
   return {
     publisher,
     calls,
+    drafts,
     targets,
     assets,
     sources,
@@ -175,7 +179,7 @@ test("unverified evidence and existing conflicting assets never publish", async 
   ).toBe("refused");
   expect(unverified.calls).toEqual([]);
   const conflict = await fixture();
-  await conflict.publisher.createDraft(draftTarget);
+  await conflict.publisher.createDraft(draftTarget, "notes");
   conflict.assets.set("release.json", `sha256:${"0".repeat(64)}`);
   expect(
     (await publishRelease(conflict.publisher, conflict.verify, conflict.input))
@@ -195,7 +199,7 @@ test("a failed upload never makes a partial release discoverable", async () => {
 
 test("a rerun resumes a matching draft without replacing its assets", async () => {
   const h = await fixture();
-  await h.publisher.createDraft(draftTarget);
+  await h.publisher.createDraft(draftTarget, "notes");
   await h.publisher.upload("release", "release.json", h.input.index);
   expect(await publishRelease(h.publisher, h.verify, h.input)).toEqual({
     kind: "published",
@@ -451,6 +455,40 @@ test("a stable index publishes its version tag as a release marked Latest", asyn
   const build = await fixture();
   await publishRelease(build.publisher, build.verify, build.input);
   expect(build.targets[0]).toEqual(draftTarget);
+});
+
+test("the draft carries the notes, or a default that names the version", async () => {
+  const h = await fixture("v0.1.0");
+  await publishRelease(h.publisher, h.verify, {
+    ...h.input,
+    notes: "## Added\n\n- Tags ([#21](https://example.test/21))\n",
+  });
+  expect(h.drafts).toEqual([
+    "## Added\n\n- Tags ([#21](https://example.test/21))",
+  ]);
+  const plain = await fixture("v0.1.0");
+  await publishRelease(plain.publisher, plain.verify, plain.input);
+  expect(plain.drafts).toEqual([`Quatilo v0.1.0 from ${"a".repeat(40)}.`]);
+});
+
+test("a rehearsal reads GitHub, logs every write and makes none", async () => {
+  const h = await fixture("v0.1.0");
+  const lines: string[] = [];
+  const result = await publishRelease(
+    rehearsalPublisher(h.publisher, (line) => lines.push(line)),
+    h.verify,
+    { ...h.input, notes: "## Fixed\n\n- Upgrade" },
+  );
+  expect(result).toEqual({ kind: "published" });
+  expect(h.calls).toEqual([]);
+  expect(h.targets).toHaveLength(1);
+  expect(lines[0]).toBe(
+    `would create the draft v0.1.0 at ${"a".repeat(40)}, with these notes:\n## Fixed\n\n- Upgrade`,
+  );
+  expect(lines.filter((line) => line.startsWith("would upload"))).toHaveLength(
+    5,
+  );
+  expect(lines.at(-1)).toBe("would publish v0.1.0 and mark it Latest");
 });
 
 test("the GitHub adapter peels an annotated version tag to its commit", async () => {

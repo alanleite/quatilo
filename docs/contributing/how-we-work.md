@@ -45,7 +45,7 @@ Run `bun run feature:sync` in the worktree. It fetches `origin/main`, rebases th
 `/speckit.specify` creates a folder under `specs/` for each feature and records its location in `.specify/feature.json`. The folder takes the number of the branch `feature:start` created, such as `specs/003-fact-log` on branch `003-fact-log`, because that number is checked against every local and remote branch, while a worktree's `specs/` holds only the specs already merged. Spec Kit itself creates no branch here. The spec, plan, tasks and supporting design documents live in that feature folder.
 
 **Agent tooling**\
-The repository holds only the project's agent tooling: Spec Kit, in `.specify/` and the `/speckit.*` commands in `.opencode/commands`, and Quatilo's skills in `.opencode/skills`: `quatilo-review`, `quatilo-verify`, `create-verification-skill` and `maintain-verification-skill`. Each maintainer keeps their own skills, plugins and model choices in their global OpenCode configuration, outside the repository, so no model or provider of anyone's machine is committed. That includes the reviewer models `quatilo-review` dispatches: at least two, from different model families, chosen by the maintainer in their configuration, as the skill says. Personal tooling complements the Spec Kit workflow and deterministic checks; where it disagrees with a project rule, the project rule wins, and it never replaces human decisions or approval.
+The repository holds only the project's agent tooling: Spec Kit, in `.specify/` and the `/speckit.*` commands in `.opencode/commands`, and Quatilo's skills in `.opencode/skills`: `quatilo-review`, `quatilo-verify`, `quatilo-release`, `create-verification-skill` and `maintain-verification-skill`. Each maintainer keeps their own skills, plugins and model choices in their global OpenCode configuration, outside the repository, so no model or provider of anyone's machine is committed. That includes the reviewer models `quatilo-review` dispatches: at least two, from different model families, chosen by the maintainer in their configuration, as the skill says. Personal tooling complements the Spec Kit workflow and deterministic checks; where it disagrees with a project rule, the project rule wins, and it never replaces human decisions or approval.
 
 ## Checks
 
@@ -71,44 +71,6 @@ Run `bun run lint`, `bun run format:check`, `bun run typecheck`, `bun run archit
 The merge gate is the GitHub Actions `check` job, green on the pull request's head commit. The `main` ruleset requires a pull request with approval from `@alanleite`, who owns all paths in `.github/CODEOWNERS`, and that `check` job from an up-to-date branch. New commits dismiss stale approvals. The private repository retains its administrator bypass for pull requests during the transition. The [public launch checklist](public-launch.md) sets up the ruleset with no bypass and `quatilobot` as the author of agent pull requests so Alan can approve them.
 
 The Check workflow requires `bun run check` and all shards of `bun run test:integration` to pass on GitHub-hosted Linux, so the complete suite is not required locally before merge. Locally, run `bun run check:fast`, which the commit hook also runs, and the focused integration tests of what you changed, such as `bun run test:integration <file>`. A pull request that changes only docs needs only `bun run docs:check` locally. The Docker integration jobs split the suite across six isolated runners, with bundle installation in its own job. `.github/integration-timings.json` holds each integration file's duration in milliseconds, so Bun's `--timings` gives every shard a similar share of time and starts the slowest files first; a file it does not list counts as the average. Each shard uploads the durations it measured as an `integration-timings-<n>` artifact. To refresh the file, download them from a green run and merge them with `jq -s '{version: 1, files: (map(.files) | add)}' integration-timings-*/integration-timings.json > .github/integration-timings.json`. The GitHub-hosted runners of a private repository have two CPUs, so each shard runs two workers there. All jobs need only read access to the repository. Every workflow pins each action to a full commit SHA with its exact version in a comment, which `scripts/ci.test.ts` checks; Dependabot (`.github/dependabot.yml`) proposes action updates weekly. The separate Deploy docs workflow publishes the site, as [Writing docs](writing-docs.md#publishing) describes. The public launch checklist covers approving runs from outside forks; the setting is unavailable on a private repository, where fork workflows stay disabled.
-
-**Release publication**\
-`.github/workflows/release.yml` packages each commit pushed to protected `main`
-as a `release-<commit>` pre-release on the test channel; a push that changes
-only `docs/` and top-level Markdown files publishes nothing. To publish a stable
-version, push a tag `vMAJOR.MINOR.PATCH` on a commit of `main`, such as
-`git tag v0.1.0 <commit> && git push origin v0.1.0`; annotated and lightweight
-tags both work. Its first job, `scripts/release-version.ts`, refuses a tag that
-is not a plain version, points outside `main`, is not greater than every other
-published version or names a commit another version already publishes.
-The job that can write releases waits for the three platform builds and queues
-behind other publication jobs. The Linux arm64 bundle is cross-compiled on the
-Linux x64 runner with the upstream Bun runtime, whose digest the build checks.
-In the new public repository, set the Actions variable `PUBLISH_RELEASES` to
-`true` when ready to publish the first signed release. The workflow verifies
-the provenance of the three public bundles and their index before running
-them. It installs the preceding release on Linux x64, chosen by
-`scripts/release-predecessor.ts`: the highest stable version below a version
-tag, otherwise the nearest published release, test build or stable version, on
-the candidate's first-parent history. It uses a
-disposable database, user services and the preceding example
-workspace without its optional plugin registry. It creates a Studio
-account, then runs the installed release's `quatilo upgrade --from` the
-candidate (the candidate's own CLI when the preceding release predates
-versions and the candidate is the first one) and verifies the active version,
-service health and account sign-in.
-This exercises the compatibility launchers when existing service definitions
-address standalone program paths. A public repository with no preceding release
-instead proves a fresh install of the attested candidate. Missing packages or a
-failed proof block publication. The build jobs have read-only access. A retry
-resumes a matching draft and leaves a complete published release as it is. To
-resume a partial draft, rerun the failed publication job to reuse its archives.
-For a missed run, dispatch the Publish release workflow on `main` or on the
-version tag. This workflow
-runs after merge, separately from the pull request checks.
-[Distribution and upgrade](../architecture/distribution.md) has the operator
-commands; the [validation guide](../../specs/039-release-pipeline/quickstart.md)
-has the disposable installation and release checks.
 
 **Installed Runner configuration**\
 Follow [Configuring the installed Runner](../architecture/distribution.md#configuring-the-installed-runner)
@@ -162,6 +124,29 @@ By decision of the maintainer, run this demonstration in a disposable environmen
 
 **Visual review**\
 For a site change, run `bun run docs:check` and review screenshots of every affected page before reporting completion.
+
+## Releases
+
+**A version when the maintainer decides**\
+A merge to `main` publishes nothing. The maintainer publishes a version when they choose, by running the [`quatilo-release` skill](https://github.com/alanleite/quatilo/blob/main/.opencode/skills/quatilo-release/SKILL.md) in an agent session. It lists what entered `main` since the last tag `vX.Y.Z`, proposes the next version and its changelog, shows both, and only after the maintainer confirms that version creates the annotated tag on the head of `main` it planned and pushes it. Publishing is an action outside the repository, so the skill never tags without that confirmation. A rehearsal of the skill stops before the tag.
+
+**The next version**\
+While the major version is 0, an Added or Changed entry raises the middle number and resets the last, such as `v0.1.1` to `v0.2.0`; a release with only Fixed entries raises the last, such as `v0.1.1` to `v0.1.2`. An entry is a pull request merged to `main`, or a commit pushed without one. The agent classifies each entry and leaves out those that change nothing a release ships, such as repository tooling, CI or tests; the maintainer sees the omitted ones before confirming. `v1.0.0` is a separate decision of the maintainer. `scripts/release-changelog.ts` lists the entries, computes the version from the classification and writes the notes.
+
+**The changelog**\
+The release notes are the annotated tag's message: one section each for Added, Changed and Fixed, one line per entry with the link to its pull request, and the comparison with the previous version. The GitHub release takes them from the tag. No changelog file is committed, so publishing a version needs no pull request, and the list of releases on GitHub is the changelog.
+
+**The Release workflow**\
+`.github/workflows/release.yml` runs on every push to protected `main` that changes more than `docs/` and top-level Markdown files, on every version tag and when dispatched. Its first job, `scripts/release-version.ts`, names what the run does. On `main`, it builds the three platform bundles of that commit, without a version, proves the installed upgrade from the highest published version and keeps the bundles and `release.json` as workflow artifacts; nothing is attested or published. On a tag `vMAJOR.MINOR.PATCH`, it refuses a tag that is not a plain version, is not annotated with a message, points outside `main`, is not greater than every other published version or names a commit another version already publishes, then builds the bundles with that version and proves the upgrade from the highest published version below it. Only after that proof does the publication job run: it waits behind other publication jobs, attests the bundles and the index, verifies that provenance, publishes the corresponding runtime source, reads the notes from the tag with `scripts/release-notes.ts`, uploads to a draft and publishes it marked Latest. The build and proof jobs have read-only access. The Linux arm64 bundle is cross-compiled on the Linux x64 runner with the upstream Bun runtime, whose digest the build checks. In a new public repository, set the Actions variable `PUBLISH_RELEASES` to `true` when ready to publish the first signed release.
+
+**The upgrade proof**\
+The proof installs the preceding version on Linux x64, chosen by `scripts/release-predecessor.ts`, after verifying its provenance. It uses a disposable database, user services and the preceding example workspace without its optional plugin registry. It creates a Studio account, then runs the installed release's `quatilo upgrade --from` the candidate (the candidate's own CLI when the preceding release predates versions and the candidate is the first one) and verifies the active version, service health and account sign-in. This exercises the compatibility launchers when existing service definitions address standalone program paths. A public repository with no published version instead proves a fresh install of the candidate. Missing packages or a failed proof stop the run before anything is published.
+
+**Rehearsing, retrying and missed runs**\
+To rehearse a version without a tag, dispatch the workflow on a branch, such as `gh workflow run release.yml --ref <branch> -f rehearse=v0.2.0`. It identifies that version against the published ones, builds the branch's head with it, proves the upgrade from the version below and runs `scripts/release-publish.ts --rehearsal`, which reads GitHub as the publisher does and logs each write it would make without making it; nothing is attested, tagged or published. A retry of the publication job resumes a matching draft and leaves a complete published release as it is; to resume a partial draft, rerun the failed job to reuse its archives. For a missed tag run, dispatch the workflow on the version tag. This workflow runs after merge, separately from the pull request checks. [Distribution and upgrade](../architecture/distribution.md) has the operator commands; the [validation guide](../../specs/039-release-pipeline/quickstart.md) has the disposable installation and release checks.
+
+**Who pushes tags**\
+Only the maintainer pushes version tags. The `Protect main` ruleset covers only the `main` branch, so a tag needs no pull request; every account or app with write access to the repository can push one.
 
 ## Conventions without a check
 

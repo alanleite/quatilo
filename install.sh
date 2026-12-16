@@ -59,7 +59,6 @@ asset_id() {
 }
 
 stable_tag='^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
-test_tag='^release-[0-9a-f]{40}$'
 
 find_release() {
   if [ -n "$version" ]; then
@@ -74,11 +73,9 @@ find_release() {
         fail 'Could not list releases. Private repositories require GH_TOKEN or GITHUB_TOKEN.'
       count=$(jq -er 'select(type == "array") | length' "$tmp/page") ||
         fail 'GitHub returned an invalid release listing.'
-      jq -c --arg archive "$archive" --arg pattern "$([ "$channel" = test ] && echo "$test_tag" || echo "$stable_tag")" \
-        --arg channel "$channel" '
+      jq -c --arg archive "$archive" --arg pattern "$stable_tag" '
         .[] | select((.tag_name | type == "string") and (.tag_name | test($pattern))) |
-        select(.draft == false and (.published_at | type == "string")) |
-        select($channel == "test" or .prerelease == false) |
+        select(.draft == false and .prerelease == false and (.published_at | type == "string")) |
         select(any(.assets[]; .name == "release.json" and .state == "uploaded")) |
         select(any(.assets[]; .name == $archive and .state == "uploaded"))
       ' "$tmp/page" >>"$tmp/candidates" || fail 'GitHub returned an invalid release listing.'
@@ -86,31 +83,21 @@ find_release() {
       [ "$page" -lt 10 ] || fail 'Too many releases to select the newest; use --version.'
       page=$((page + 1))
     done
-    if [ "$channel" = test ]; then
-      jq -es 'max_by([.created_at, .id])' "$tmp/candidates" >"$tmp/release" ||
-        fail "No published build of main has an archive for $platform."
-    else
-      jq -es 'max_by(.tag_name | ltrimstr("v") | split(".") | map(tonumber))' "$tmp/candidates" >"$tmp/release" ||
-        fail "No stable Quatilo version is published for $platform yet. To install the newest build of main, use --channel test."
-    fi
+    jq -es 'max_by(.tag_name | ltrimstr("v") | split(".") | map(tonumber))' "$tmp/candidates" >"$tmp/release" ||
+      fail "No Quatilo version is published for $platform yet."
     tag=$(jq -er '.tag_name' "$tmp/release")
   fi
   jq -e --arg tag "$tag" --arg stable "$stable_tag" '
-    .tag_name == $tag and .draft == false and (.published_at | type == "string") and
-    (.prerelease == false or ($tag | test($stable) | not))
-  ' "$tmp/release" >/dev/null || fail "$tag is not a published release of its channel."
-  case $tag in
-    v*) ref=refs/tags/$tag ;;
-    *) ref=refs/heads/main ;;
-  esac
+    .tag_name == $tag and ($tag | test($stable)) and .draft == false and
+    .prerelease == false and (.published_at | type == "string")
+  ' "$tmp/release" >/dev/null || fail "$tag is not a published version."
+  ref=refs/tags/$tag
 }
 
 read_commit() {
   commit=$(jq -er --arg tag "$tag" '
     select(.commit | type == "string" and test("^[0-9a-f]{40}$")) |
-    select(if ($tag | startswith("v")) then .version == $tag
-      else (has("version") | not) and "release-" + .commit == $tag end) |
-    .commit
+    select(.version == $tag) | .commit
   ' "$tmp/release.json") || fail "release.json does not identify $tag."
 }
 
@@ -129,7 +116,6 @@ verify_attestation() {
 }
 
 main() {
-  channel=''
   version=''
   left=$#
   while [ "$left" -gt 0 ]; do
@@ -138,34 +124,27 @@ main() {
     left=$((left - 1))
     case "$arg" in
       -h|--help)
-        printf '%s\n' 'Usage: sh install.sh [--channel stable|test | --version <tag>] [quatilo install options]' \
-          'Installs the newest stable version by default. --channel test installs the newest' \
-          'build of main; --version installs vX.Y.Z or release-<commit>.' \
+        printf '%s\n' 'Usage: sh install.sh [--version <vX.Y.Z>] [quatilo install options]' \
+          'Installs the newest version by default; --version installs exactly vX.Y.Z.' \
           "Set QUATILO_ROOT to choose the installation root (default: \$HOME/quatilo)."
         return ;;
-      --channel|--version)
+      --version)
         [ "$left" -gt 0 ] || fail "$arg needs a value."
         value=$1
         shift
         left=$((left - 1)) ;;
-      --channel=*|--version=*) value=${arg#*=} ;;
+      --version=*) value=${arg#*=} ;;
+      --channel|--channel=*)
+        fail 'Quatilo publishes only versions; omit --channel, or use --version vX.Y.Z.' ;;
       --data|--data=*|--workspace|--workspace=*|--credentials|--credentials=*)
         fail "$arg is set by the installer. Use QUATILO_ROOT to choose the root." ;;
       *)
         set -- "$@" "$arg"
         continue ;;
     esac
-    case "$arg" in
-      --channel*)
-        [ -z "$channel" ] || fail '--channel is given twice.'
-        case "$value" in stable|test) channel=$value ;; *) fail '--channel must be stable or test.' ;; esac ;;
-      --version*)
-        [ -z "$version" ] || fail '--version is given twice.'
-        version=$value ;;
-    esac
+    [ -z "$version" ] || fail '--version is given twice.'
+    version=$value
   done
-  [ -z "$channel" ] || [ -z "$version" ] || fail '--channel and --version exclude each other.'
-  channel=${channel:-stable}
 
   platform_for_host
   root=${QUATILO_ROOT:-${HOME:?Set HOME}/quatilo}
@@ -196,9 +175,8 @@ main() {
     fail 'Install sha256sum or shasum to verify the archive digest.'
   fi
   if [ -n "$version" ]; then
-    jq -nre --arg tag "$version" --arg stable "$stable_tag" --arg test "$test_tag" \
-      '$tag | test($stable) or test($test)' >/dev/null ||
-      fail '--version must be vMAJOR.MINOR.PATCH or release-<commit>.'
+    jq -nre --arg tag "$version" --arg stable "$stable_tag" '$tag | test($stable)' >/dev/null ||
+      fail '--version must be vMAJOR.MINOR.PATCH.'
   fi
   if ! docker info >/dev/null 2>&1; then
     fail "Install and start Docker with access for this user: https://docs.docker.com/get-started/get-docker/. See $docs#installing"

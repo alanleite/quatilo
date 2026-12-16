@@ -56,33 +56,73 @@ test("the required check runs even after failures and requires both suites", () 
   );
 });
 
-test("a failed installed upgrade proof blocks release publication", () => {
-  const release = load(
-    readFileSync(join(root, ".github/workflows/release.yml"), "utf8"),
-  ) as {
-    jobs: {
-      publish: {
-        needs: string | string[];
-        steps: Readonly<Record<string, unknown>>[];
-      };
+type Step = Readonly<Record<string, unknown>> & { run?: string };
+type Job = {
+  needs?: string | string[];
+  if?: string;
+  permissions?: Record<string, string>;
+  steps: Step[];
+};
+const releaseWorkflow = () =>
+  load(readFileSync(join(root, ".github/workflows/release.yml"), "utf8")) as {
+    on: {
+      push: { branches: string[]; tags: string[]; "paths-ignore": string[] };
+      workflow_dispatch: { inputs: Record<string, unknown> };
     };
+    jobs: Record<string, Job>;
   };
-  const { needs, steps } = release.jobs.publish;
-  const proof = steps.findIndex((step) =>
+
+test("a failed installed upgrade proof blocks release publication", () => {
+  const { prove, publish } = releaseWorkflow().jobs;
+  const proof = prove.steps.findIndex((step) =>
     String(step.run).includes("release-upgrade-proof.ts"),
   );
-  const publish = steps.findIndex((step) =>
-    String(step.run).includes("scripts/release-publish.ts"),
-  );
   expect(proof).toBeGreaterThanOrEqual(0);
-  expect(publish).toBeGreaterThan(proof);
-  expect([needs].flat()).toContain("build");
-  expect(String(steps[proof].run)).toContain("set -euo pipefail");
-  expect(String(steps[proof].run)).not.toMatch(/\|\|\s*true|set\s+\+e/);
-  for (const step of [release.jobs.publish, steps[proof], steps[publish]]) {
+  expect([prove.needs].flat()).toContain("build");
+  expect([publish.needs].flat()).toEqual(["identify", "build", "prove"]);
+  expect(String(prove.steps[proof].run)).toContain("set -euo pipefail");
+  expect(String(prove.steps[proof].run)).not.toMatch(/\|\|\s*true|set\s+\+e/);
+  for (const step of [prove, prove.steps[proof]]) {
     expect(step).not.toHaveProperty("continue-on-error");
     expect(step).not.toHaveProperty("if");
   }
+  expect(
+    publish.steps.some((step) =>
+      String(step.run).includes('scripts/release-publish.ts "${args[@]}"'),
+    ),
+  ).toBe(true);
+  expect(publish).not.toHaveProperty("continue-on-error");
+});
+
+test("only a version tag publishes; main and a rehearsal prove without writing", () => {
+  const release = releaseWorkflow();
+  const { identify, build, prove, publish } = release.jobs;
+  expect(release.on.push.branches).toEqual(["main"]);
+  expect(release.on.push.tags).toEqual(["v*"]);
+  expect(release.on.push["paths-ignore"]).toEqual(["docs/**", "*.md"]);
+  expect(Object.keys(release.on.workflow_dispatch.inputs)).toEqual([
+    "rehearse",
+  ]);
+  expect(identify.steps.map((step) => step.run)).toContain(
+    "bun scripts/release-version.ts",
+  );
+  expect([build.needs].flat()).toContain("identify");
+  expect(publish.if).toBe("needs.identify.outputs.mode == 'stable'");
+  for (const job of [identify, prove]) {
+    expect(job.permissions).toEqual({ contents: "read" });
+    expect(JSON.stringify(job)).not.toContain("attest-build-provenance");
+  }
+  const rehearsal = prove.steps.filter((step) =>
+    String(step.run).includes("scripts/release-publish.ts"),
+  );
+  expect(rehearsal).toHaveLength(1);
+  expect(rehearsal[0].if).toBe("needs.identify.outputs.mode == 'rehearsal'");
+  expect(String(rehearsal[0].run)).toContain("release-publish.ts --rehearsal");
+  const steps = publish.steps.map((step) => step.run ?? "").join("\n");
+  expect(steps).toContain("scripts/release-notes.ts");
+  expect(steps).not.toContain("--rehearsal");
+  expect(steps).not.toContain("refs/heads/main");
+  expect(steps).not.toContain("release-$GITHUB_SHA");
 });
 
 test("every workflow pins each action to a commit and names its version", () => {
@@ -102,29 +142,4 @@ test("every workflow pins each action to a commit and names its version", () => 
         !/uses: [\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(line),
     ),
   ).toEqual([]);
-});
-
-test("merges publish test builds and version tags stable releases, both identified first", () => {
-  const release = load(
-    readFileSync(join(root, ".github/workflows/release.yml"), "utf8"),
-  ) as {
-    on: {
-      push: { branches: string[]; tags: string[]; "paths-ignore": string[] };
-    };
-    jobs: Record<
-      string,
-      { needs?: string | string[]; steps: { run?: string }[] }
-    >;
-  };
-  expect(release.on.push.branches).toEqual(["main"]);
-  expect(release.on.push.tags).toEqual(["v*"]);
-  expect(release.on.push["paths-ignore"]).toEqual(["docs/**", "*.md"]);
-  expect(release.jobs.identify.steps.map((step) => step.run)).toContain(
-    "bun scripts/release-version.ts",
-  );
-  expect([release.jobs.build.needs].flat()).toContain("identify");
-  expect([release.jobs.publish.needs].flat()).toContain("identify");
-  const publish = release.jobs.publish.steps.map((step) => step.run ?? "");
-  expect(publish.join("\n")).not.toContain("refs/heads/main --source-digest");
-  expect(publish.join("\n")).not.toContain("release-$GITHUB_SHA");
 });

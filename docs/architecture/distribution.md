@@ -11,7 +11,7 @@ data stay outside the bundle.
 ## Packages
 
 Each release on GitHub holds a bundle for each supported operating system and
-CPU, as [Versions and channels](#versions-and-channels) describes.
+CPU, as [Versions](#versions) describes.
 The bundle includes one compiled `quatilo` with its runtime and dependencies,
 and the SQL files for database preparation. `quatilo serve` runs Studio,
 Studio web, Orchestrator, Runner or the dashboard as a separate process.
@@ -25,8 +25,8 @@ manifest covers both files. The notices identify the runtime input by SHA-256,
 link to the revisions used to build it and cite a full license or notice text
 for every component.
 
-The release includes `release.json` with the version of a stable release, the
-commit and its UTC time, the platforms and the asset digests.
+The release includes `release.json` with the version, the commit and its UTC
+time, the platforms and the asset digests.
 The publisher uploads to a draft and makes it visible only after all bundles
 are verified and complete and the upgrade check from the preceding published
 version passes. It refuses a bundle whose notices are missing, cite a component
@@ -39,55 +39,48 @@ before executing a candidate. Public releases include `release.evidence`, a
 GitHub artifact attestation covering the index and every bundle. The CLI uses
 GitHub CLI (`gh`) to verify the index and its platform's archive against the
 publishing repository, the release workflow, the ref it ran on and the release
-commit. The ref is `refs/tags/<version>` for a stable release and
-`refs/heads/main` for a test build. Missing or invalid provenance refuses the
+commit. The ref is the version's tag, `refs/tags/<version>`. Missing or
+invalid provenance refuses the
 installation or upgrade. Private
 releases may rely on GitHub repository access and digests. For a version already
 on disk, Quatilo checks the retained file digests before reuse.
 
-## Versions and channels
+## Versions
 
 Quatilo follows [Semantic Versioning](https://semver.org/). While the major
 version is 0, a minor version may make incompatible changes.
 
-| Channel | Release tag | GitHub release | Published by |
-| ------- | ----------- | -------------- | ------------ |
-| stable | `vMAJOR.MINOR.PATCH`, such as `v0.1.0` | a release marked Latest | pushing that tag on a commit of `main` |
-| test | `release-<commit>` | a pre-release | each merge to `main` that changes more than `docs/` and top-level Markdown files |
-
-Both channels go through the same build, verification, provenance and upgrade
-check. A stable release's `release.json` and manifests carry its `version`; a
-test build's do not. `quatilo --version` prints the version, or the test
-build's `release-<commit>`, with the commit and its UTC time.
+Every published release is a version: the tag `vMAJOR.MINOR.PATCH`, such as
+`v0.1.0`, and a GitHub release of the same name marked Latest. Pushing an
+annotated version tag on a commit of `main` publishes it, and the tag's message
+is the release notes. A merge to `main` publishes nothing: the release workflow
+builds it, proves the upgrade from the highest published version and keeps the
+bundles as workflow artifacts. A version's `release.json` and manifests carry
+its `version`; a build without one, such as a build of `main`, is named
+`release-<commit>`. `quatilo --version` prints the version, or that name, with
+the commit and its UTC time.
 
 The release workflow refuses a version tag that is not `vMAJOR.MINOR.PATCH`
-without suffixes, points at a commit outside `main`, is not greater than every
-other published stable version, or names a commit another stable version
-already publishes.
+without suffixes, is not annotated or has no message, points at a commit
+outside `main`, is not greater than every other published version, or names a
+commit another version already publishes.
 
-`quatilo install` installs the release next to the bootstrap binary and records
-its channel: test for a `release-<commit>` build, stable otherwise.
-`quatilo upgrade` takes the newest release of the installation's channel: the
-highest stable version, or the most recently published test build. It never
-picks a pre-release unless the installation follows the test channel or the
-operator names one:
+`quatilo install` installs the release next to the bootstrap binary.
+`quatilo upgrade` takes the highest published version that is not a
+pre-release, or exactly the one `--version` names:
 
 ```sh
-"$DATA/current/quatilo" upgrade --data "$DATA" --channel test
+"$DATA/current/quatilo" upgrade --data "$DATA"
 "$DATA/current/quatilo" upgrade --data "$DATA" --version v0.1.0
 ```
 
-`--channel stable|test` switches the channel the installation follows and keeps
-it for later upgrades. `--version` installs exactly one release, `vX.Y.Z` or
-`release-<commit>`, without changing the channel. Neither combines with the
-other or with `--from`.
+`--version` takes only `vX.Y.Z` and does not combine with `--from`.
 
 An upgrade never installs an older release. By version when both releases have
-one, otherwise by the commit's time, a channel whose newest release is older
-than the installed one reports that the installation is already current. An
-older release named with `--version` or `--from` is refused. A release of the
-installed commit, such as the stable version of the test build in use, is
-already current.
+one, otherwise by the commit's time, a highest version older than the installed
+release reports that the installation is already current. An older release
+named with `--version` or `--from` is refused. A release of the installed
+commit, such as the version of the build of `main` in use, is already current.
 
 ## Rebuilding with modified libraries
 
@@ -143,7 +136,7 @@ move `runtime-sources/tinycc` to `bun-source/vendor/tinycc-local` in place of
 the TinyCC clone below and still apply Bun's patch to it, and set
 `GIT_SHA=a7733435cf40429e3b35c36072769df2052b80f1` for the Bun build, since the
 archive carries no Git history. Clone Quatilo or use the source archive of its
-`release-<commit>` tag.
+version tag.
 
 Make the JavaScriptCore changes in `vendor/WebKit`, then run
 `bun run build:release:local`. This builds the local WebKit and links it into
@@ -292,13 +285,11 @@ less install.sh
 sh install.sh
 ```
 
-By default the script installs the newest stable version, the highest
-`vMAJOR.MINOR.PATCH` release that is not a pre-release. `--channel test`
-installs the newest `release-<commit>` build of `main` instead, and
-`--version <tag>` installs exactly `vX.Y.Z` or `release-<commit>`. The two
-options exclude each other. Without a stable version, the default refuses and
-names `--channel test`. With `curl … | sh`, pass options after `sh -s --`, such
-as `sh -s -- --channel test`.
+By default the script installs the newest version, the highest
+`vMAJOR.MINOR.PATCH` release that is not a pre-release, and refuses when none
+is published. `--version vX.Y.Z` installs exactly that version. With
+`curl … | sh`, pass options after `sh -s --`, such as
+`sh -s -- --version v0.1.0`.
 
 Before running anything it downloaded, the script checks the archive's SHA-256
 against `release.json` and verifies the GitHub provenance of both files, as
@@ -337,9 +328,8 @@ From the release's GitHub page, download `release.json`, `release.evidence`
 and the archive for the machine: `quatilo-linux-x64.tar.gz`,
 `quatilo-linux-arm64.tar.gz` or `quatilo-darwin-arm64.tar.gz`. Set `REPO` to
 the release repository's exact `owner/repo`, `ARCHIVE` to the archive, `COMMIT`
-to the `commit` in `release.json` and `REF` to the ref the release was built
-from: `refs/tags/vX.Y.Z` for a stable version and `refs/heads/main` for a
-`release-<commit>` build.
+to the `commit` in `release.json` and `REF` to the version's tag,
+`refs/tags/vX.Y.Z`.
 
 GitHub CLI needs a `.jsonl` filename for the verification bundle. Verify a
 temporary copy of `release.evidence`:
@@ -413,9 +403,8 @@ The installed CLI is in the data directory under `current/quatilo`. Run in a
 folder `quatilo init` created, `./quatilo install --data "$HOME/.quatilo"`
 finds its `workspace` and `credentials`.
 Use `--release-repository <owner/repo>` when installing from a different
-repository than the one that built the bootstrap binary. The installation
-follows the channel of the release it installed; see
-[Versions and channels](#versions-and-channels).
+repository than the one that built the bootstrap binary. Later upgrades take
+the highest published version; see [Versions](#versions).
 
 The install command does not adopt an existing source tree, Docker Compose
 installation or database. Provision a new installation separately.
@@ -449,7 +438,7 @@ the CLI uses `~/.quatilo`.
 
 `status` is read-only. It shows the CLI running it, as `quatilo --version`
 prints it, and the active release: its version, or `release-<commit>` for a
-test build, with the commit and UTC date. It also shows the
+build without one, with the commit and UTC date. It also shows the
 workspace and credentials folders, the recorded service units and states, the
 installation's local URLs and ports, and the PostgreSQL container state. It
 checks each recorded health URL; Studio's catalog must answer HTTP 401 without a
@@ -613,8 +602,8 @@ release's CLI until the upgrade succeeds.
 Run `<data>/current/quatilo upgrade --data <data>`. A public release repository
 does not need credentials. For a private repository, set `GH_TOKEN` to a
 repository read token or use a GitHub CLI login that has the same access.
-The command finds the newest complete release of the installation's channel,
-or the release `--version` names, verifies it and prepares it alongside the
+The command finds the highest complete published version, or the version
+`--version` names, verifies it and prepares it alongside the
 installed version. It coordinates only the services and database
 created by that installation, as listed in its `installation.json`. Upgrade preserves existing service definitions.
 Definitions that address standalone program paths continue through the
@@ -661,16 +650,17 @@ release before extracting its `quatilo` as in
 [Installing from a package](#installing-from-a-package), then run
 `./quatilo upgrade --data "$DATA" --from "$BUNDLE"`.
 
-A CLI that predates versions and channels reads only `release-<commit>`
-releases that are not pre-releases, so it sees no newer release and cannot
-read a versioned index. A CLI that predates three-platform release indexes
-cannot read an index with Linux arm64. Upgrade such an installation once with
+A CLI that predates versions reads only `release-<commit>` releases that are
+not pre-releases, so it sees no newer release and cannot read a versioned
+index. A CLI that offers `--channel` and follows `test` looks only for
+`release-<commit>` builds, which are not published; run its
+`upgrade --data "$DATA" --channel stable` once. A CLI that predates
+three-platform release indexes cannot read an index with Linux arm64. Upgrade such an installation once with
 the CLI of the target release: download that release, verify it as described
 in [Verifying a download](#verifying-a-download) or the trusted private package
 procedure above, extract its `quatilo`, and run
-`./quatilo upgrade --data "$DATA"`. The installation then follows the stable
-channel. To keep its Studio web app from running during that upgrade, add
-`--studio-web off`, as [The Studio web app](#the-studio-web-app) describes.
+`./quatilo upgrade --data "$DATA"`. To keep its Studio web app from running
+during that upgrade, add `--studio-web off`, as [The Studio web app](#the-studio-web-app) describes.
 
 Before switching, the candidate's code validates the installation's workspace and
 configuration without connecting to PostgreSQL. It checks the files and properties

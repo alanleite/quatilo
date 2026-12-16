@@ -6,12 +6,7 @@ import {
 } from "@quatilo/release-schema";
 import { releaseRepositoryName } from "../domain/installation-settings";
 import type { ReleaseRequest } from "../domain/stage";
-import {
-  channels,
-  inSelection,
-  isReleaseTag,
-  newestFirst,
-} from "../domain/version";
+import { inSelection, isReleaseTag, newestFirst } from "../domain/version";
 import type { ReleaseSource } from "../ports";
 import { readReleaseFile } from "./version-identity";
 
@@ -44,11 +39,10 @@ const validRequest = (options: ReleaseRequest) =>
   !options.root.includes("\0") &&
   typeof options.selection === "object" &&
   options.selection !== null &&
-  (options.selection.kind === "channel"
-    ? channels.includes(options.selection.channel)
-    : options.selection.kind === "tag" &&
+  (options.selection.kind === "newest" ||
+    (options.selection.kind === "tag" &&
       typeof options.selection.tag === "string" &&
-      isReleaseTag(options.selection.tag));
+      isReleaseTag(options.selection.tag)));
 
 const identityOf = (
   release: Readonly<{ version?: string; commit: string; timestamp: string }>,
@@ -308,7 +302,7 @@ export function createReleaseSource(
           if (raw.length < 100) break;
           if (page === 10) return refused("release listing exceeds the limit");
         }
-        for (const release of newestFirst(options.selection, releases)) {
+        for (const release of newestFirst(releases)) {
           const asset = (name: string) =>
             release.assets.find(
               (entry) => entry.name === name && entry.state === "uploaded",
@@ -381,7 +375,7 @@ export function createReleaseSource(
         return refused(
           options.selection.kind === "tag"
             ? `release ${options.selection.tag} is unavailable`
-            : `no complete release is available on the ${options.selection.channel} channel`,
+            : "no complete version is published",
         );
       } catch {
         return refused("release retrieval failed");

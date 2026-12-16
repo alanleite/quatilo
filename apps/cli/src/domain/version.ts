@@ -1,16 +1,12 @@
-// Release channels and versions (docs/architecture/distribution.md#versions-and-channels).
-
-export const channels = ["stable", "test"] as const;
-export type Channel = (typeof channels)[number];
+// Release versions (docs/architecture/distribution.md#versions).
 
 /** `vMAJOR.MINOR.PATCH`, the tag of a stable version; the same rule as `@quatilo/release-schema`. */
 export const stableVersionPattern =
   /^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/;
-export const testTagPattern = /^release-[0-9a-f]{40}$/;
 
-/** Whether a tag names a release: a stable version or a test build. */
+/** Whether a tag names a published version. */
 export const isReleaseTag = (tag: string): boolean =>
-  stableVersionPattern.test(tag) || testTagPattern.test(tag);
+  stableVersionPattern.test(tag);
 
 /** Negative when `a` is older, zero when equal, positive when newer; null when either is not a stable version. */
 export function compareStableVersions(a: string, b: string): number | null {
@@ -24,37 +20,28 @@ export function compareStableVersions(a: string, b: string): number | null {
   return 0;
 }
 
-/** What an upgrade looks for: the newest release of a channel, or one exact tag. */
+/** What an upgrade looks for: the highest published version, or one exact version. */
 export type ReleaseSelection =
-  | Readonly<{ kind: "channel"; channel: Channel }>
+  | Readonly<{ kind: "newest" }>
   | Readonly<{ kind: "tag"; tag: string }>;
 
-/**
- * What `quatilo upgrade` looks for: the exact `--version`, otherwise the
- * `--channel` given, the installation's recorded channel, or stable.
- */
+/** What `quatilo upgrade` looks for: the exact `--version`, otherwise the highest version. */
 export function upgradeSelection(
-  choice: Readonly<{ channel?: Channel; version?: string }>,
-  recorded: Channel | undefined,
+  choice: Readonly<{ version?: string }>,
 ): ReleaseSelection {
   return choice.version
     ? { kind: "tag", tag: choice.version }
-    : { kind: "channel", channel: choice.channel ?? recorded ?? "stable" };
+    : { kind: "newest" };
 }
 
-/** Whether a published release belongs to what a selection asks for; a pre-release is never a stable version. */
+/** Whether a published release belongs to what a selection asks for; a pre-release never does. */
 export function inSelection(
   selection: ReleaseSelection,
   tag: string,
   prerelease: boolean,
 ): boolean {
-  if (selection.kind === "tag")
-    return (
-      tag === selection.tag && !(prerelease && stableVersionPattern.test(tag))
-    );
-  return selection.channel === "stable"
-    ? !prerelease && stableVersionPattern.test(tag)
-    : testTagPattern.test(tag);
+  if (prerelease || !stableVersionPattern.test(tag)) return false;
+  return selection.kind === "newest" || tag === selection.tag;
 }
 
 /** A published release as the GitHub listing describes it. */
@@ -64,18 +51,12 @@ export type ListedRelease = Readonly<{
   created: string;
 }>;
 
-/**
- * Orders the releases a selection keeps, newest first: stable versions by
- * version, test builds by publication time, then GitHub's release id.
- */
+/** Orders the releases a selection keeps, newest first: by version, then GitHub's release id. */
 export function newestFirst<T extends ListedRelease>(
-  selection: ReleaseSelection,
   releases: readonly T[],
 ): readonly T[] {
-  return releases.toSorted((a, b) =>
-    selection.kind === "channel" && selection.channel === "stable"
-      ? (compareStableVersions(b.tag, a.tag) ?? 0)
-      : b.created.localeCompare(a.created) || b.id - a.id,
+  return releases.toSorted(
+    (a, b) => (compareStableVersions(b.tag, a.tag) ?? 0) || b.id - a.id,
   );
 }
 
@@ -103,7 +84,7 @@ export function releaseDirection(
   return candidate.timestamp < installed.timestamp ? "older" : "newer";
 }
 
-/** The name an operator sees: the version, or `release-<commit>` for a test build. */
+/** The name an operator sees: the version, or `release-<commit>` for a build without one. */
 export function releaseLabel(
   release: Readonly<{ version: string | null; commit: string }>,
 ): string {
