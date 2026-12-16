@@ -31,7 +31,6 @@ const src = (id, theme) => withBase(`/story/ui/${id}-${theme}.webp`);
 const size = (id) => media.widgets[id];
 const place = (item) => ({ left: `${item.x}%`, top: `${item.y}%`, width: `${item.w}%`, zIndex: item.z ?? 1 });
 
-// Browsers without scroll-driven animations get the same entrance once, when the figure scrolls into view.
 const figure = ref(null);
 const fallback = ref(false);
 const shown = ref(false);
@@ -69,7 +68,6 @@ onBeforeUnmount(() => observer?.disconnect());
       </span>
     </div>
 
-    <!-- Phones: Acme's own phone layout for wide widgets, overlapping in a column. -->
     <div class="phone">
       <span class="phone-screen" aria-hidden="true">
         <span class="tilt">
@@ -119,7 +117,6 @@ img {
   filter: drop-shadow(0 0 .5px rgb(255 255 255 / .35)) drop-shadow(0 16px 36px rgb(0 0 0 / .6));
 }
 
-/* The Studio screen in perspective, bleeding off the page edge. */
 .tilt-wrap {
   position: absolute;
   top: 0;
@@ -191,7 +188,6 @@ img {
   .phone-screen .tilt img { border-radius: 10px; }
 }
 
-/* Motion: transform and opacity only, and nothing moves when the visitor asks for reduced motion. */
 @keyframes settle {
   from {
     opacity: 0;

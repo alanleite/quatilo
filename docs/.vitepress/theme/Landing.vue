@@ -9,7 +9,6 @@ const demo = null;
 const install = "curl -fsSL https://raw.githubusercontent.com/alanleite/quatilo/main/install.sh | sh";
 const feedback = ref("");
 
-// The public Acme Studio demo; ?scene= opens it at that moment of the story.
 const liveDemo = "https://alanleite.github.io/quatilo-acme-demo/";
 const demoAt = (scene) => `${liveDemo}?scene=${scene}`;
 const media = {
