@@ -434,6 +434,7 @@ test("studio.yaml names the round text, which says what the request holds and wh
     "`problems`",
     "`output`",
     "`fields.json`",
+    "`files/`",
   ])
     expect(`${key} ${text.includes(key)}`).toBe(`${key} true`);
 });

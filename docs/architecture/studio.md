@@ -182,7 +182,7 @@ Studio reads the Runner's `run.attempt-ended` facts with its fact reader, as [Co
 A Runner records `run.validated` when it starts an attempt of a work item. From that fact, Studio records on the round's current work item the attempt and the Runner's name, which reading the step returns with the round's start and its attempt across its work items. An older attempt, or a work item that is not the round's current one, changes nothing.
 
 **Checked, then recorded**\
-For a completed item, Studio checks that its round is still the step's current round, that every hash of the result is in the content store, and that `fields.json` keeps every field the step declares, uses only components of the catalog with only the props each allows, keeps the component and props of every declared field, and gives every required read-only field a value of the type its component declares. It checks the library limits, then records the version and new library files considered, with its structure in its own tables and the model and thinking that wrote it as the result names them, the fallback's reason included, the `version.recorded` fact and the position of its fact reader, in one transaction. A result whose library files would exceed a limit is refused with the reason; none of its files enter the library. The failed check uses an attempt. When attempts are exhausted, a person sees why and may disregard files to make room under the considered-file limit, or request another round. Disregarding files does not free space under the library's total size limit. Reading the same fact again records nothing.
+For a completed item, Studio checks that its round is still the step's current round, that every hash of the result is in the content store, and that `fields.json` keeps every field the step declares, uses only components of the catalog with only the props each allows, keeps the component and props of every declared field, and gives every required read-only field a value of the type its component declares. It checks the library limits, then records the version and, as new library files considered, the files the round wrote under `files/` for people, with its structure in its own tables and the model and thinking that wrote it as the result names them, the fallback's reason included, the `version.recorded` fact and the position of its fact reader, in one transaction. A result whose library files would exceed a limit is refused with the reason; none of its files enter the library. The failed check uses an attempt. When attempts are exhausted, a person sees why and may disregard files to make room under the considered-file limit, or request another round. Disregarding files does not free space under the library's total size limit. Reading the same fact again records nothing.
 
 ## Reactions and approvals
 
@@ -315,7 +315,7 @@ The API names a version by its step and number, a version file by its path and a
 | `artifact.unarchived` | A person unarchived an artifact |
 | `artifact-file.considered` | A person attached or considered a library file |
 | `artifact-file.disregarded` | A person disregarded a library file |
-| `artifact-file.added` | Studio added a new file produced by a round to the library as considered |
+| `artifact-file.added` | Studio added a new file a round wrote under `files/` to the library as considered |
 | `version.recorded` | Studio recorded a version |
 | `version.approved` | A person approved a version; its actor is always a person |
 | `version.revision-requested` | A person requested a revision |

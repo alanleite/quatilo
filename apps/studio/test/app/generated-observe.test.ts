@@ -2,17 +2,24 @@ import { expect, test } from "bun:test";
 import { observe } from "../../src/app/handle-fact.ts";
 import { studio } from "./harness.ts";
 
-test("observes generated candidates, excludes unsupported files, and preserves fields", async () => {
+test("observes only deliveries under files/, excludes unsupported files, and preserves fields", async () => {
   const s = studio();
   const fields = s.content.put('{"fields":[]}');
   const text = s.content.put("hello");
+  const spec = s.content.put("# Spec");
   const html = s.content.put("<html></html>");
+  const badJson = s.content.put("{");
   const result = await observe(
     s.ports,
     [
       { path: "fields.json", hash: fields, size: 13 },
-      { path: "nested/report.md", hash: text, size: 5 },
-      { path: "index.html", hash: html, size: 13 },
+      { path: "spec.md", hash: spec, size: 6 },
+      { path: "nested/report.md", hash: spec, size: 6 },
+      { path: "rollout.json", hash: badJson, size: 1 },
+      { path: "files", hash: text, size: 5 },
+      { path: "files/nested/report.md", hash: text, size: 5 },
+      { path: "files/index.html", hash: html, size: 13 },
+      { path: "files/fields.json", hash: fields, size: 13 },
     ],
     false,
   );
@@ -20,7 +27,7 @@ test("observes generated candidates, excludes unsupported files, and preserves f
   expect(result.generated).toEqual({
     files: [
       {
-        path: "nested/report.md",
+        path: "files/nested/report.md",
         hash: text,
         size: 5,
         name: "report.md",
@@ -41,24 +48,24 @@ test("reports missing, corrupt, incorrectly sized and invalid generated content"
   const result = await observe(
     s.ports,
     [
-      { path: "wrong.json", hash, size: png.length },
-      { path: "bad.json", hash: badJson, size: 1 },
-      { path: "size.png", hash, size: 1 },
-      { path: "corrupt.txt", hash: corrupt, size: 8 },
-      { path: "missing.txt", hash: "missing", size: 1 },
-      { path: "folder/", hash, size: png.length },
-      { path: "other/", hash: badJson, size: 1 },
+      { path: "files/wrong.json", hash, size: png.length },
+      { path: "files/bad.json", hash: badJson, size: 1 },
+      { path: "files/size.png", hash, size: 1 },
+      { path: "files/corrupt.txt", hash: corrupt, size: 8 },
+      { path: "files/missing.txt", hash: "missing", size: 1 },
+      { path: "files/folder/", hash, size: png.length },
+      { path: "files/other/", hash: badJson, size: 1 },
     ],
     false,
   );
   expect(result.generated.files).toEqual([]);
   expect(result.generated.problems).toEqual([
-    "wrong.json: content does not match extension",
-    "bad.json: invalid JSON",
-    "the size of size.png does not match its content",
-    "the content of corrupt.txt is mismatch",
-    "the content of missing.txt is not stored",
-    "other/: invalid name",
+    "files/wrong.json: content does not match extension",
+    "files/bad.json: invalid JSON",
+    "the size of files/size.png does not match its content",
+    "the content of files/corrupt.txt is mismatch",
+    "the content of files/missing.txt is not stored",
+    "files/other/: invalid name",
   ]);
   expect(result.fields).toEqual({ problem: "it is not in the output" });
 });
@@ -78,11 +85,11 @@ test("checks hashes even when the content port returns damaged bytes as found", 
   };
   const result = await observe(
     ports,
-    [{ path: "file.txt", hash, size: 8 }],
+    [{ path: "files/file.txt", hash, size: 8 }],
     false,
   );
   expect(result.generated.problems).toEqual([
-    "the hash of file.txt does not match its content",
+    "the hash of files/file.txt does not match its content",
   ]);
 });
 

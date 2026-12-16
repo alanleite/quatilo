@@ -49,7 +49,10 @@ describe("the idea flow on the fakes", () => {
 
     await s.endItem(first?.event.id as string, {
       kind: "completed",
-      files: { "fields.json": shapedFields([question]), "idea.md": "# Idea" },
+      files: {
+        "fields.json": shapedFields([question]),
+        "files/idea.md": "# Idea",
+      },
     });
     const open = await s.call("GET", shape, "ana");
     expect(open.body.step).toMatchObject({ state: "open" });
@@ -67,7 +70,7 @@ describe("the idea flow on the fakes", () => {
     expect(current.fields[2]?.input).toBeNull();
     expect(current.files.map((f) => f.path).toSorted()).toEqual([
       "fields.json",
-      "idea.md",
+      "files/idea.md",
     ]);
     expect(open.body.actions).toEqual(["save-input", "comment"]);
 
