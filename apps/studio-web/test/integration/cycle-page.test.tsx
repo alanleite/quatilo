@@ -700,6 +700,27 @@ test("the journey: each flow's state, the next action and the current step's lat
   expect(shown).toContain("Build it with a reduced scope.");
 });
 
+test("the journey shows the artifact's tags, and nothing without them (specs/109-artifact-tags)", () => {
+  const view = (artifact: typeof deciding) =>
+    html(
+      <JourneyView
+        artifact={artifact}
+        navigation={navigation}
+        flows={cycleFlows}
+        current={decisionStep("ana")}
+        title="Pix limit"
+        busy={false}
+        error={null}
+        onStart={noop}
+        go={noop}
+      />,
+    );
+  const tagged = view({ ...deciding, tags: ["hotfix", "team:payments"] });
+  expect(text(tagged)).toContain("Tags: hotfix team:payments");
+  expect(tagged).toContain('<span class="cz-tag cz-tag--blue">hotfix</span>');
+  expect(text(view(deciding))).not.toContain("Tags:");
+});
+
 test("the journey shows a writing round's running time, its Runner and a retry (spec 012)", () => {
   const open = decisionStep("ana");
   const shown = text(

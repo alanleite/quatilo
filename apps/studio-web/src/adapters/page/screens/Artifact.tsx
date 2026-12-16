@@ -96,14 +96,7 @@ export function ArtifactView({
       ) : null}
       <div className="app-stack">
         <LaunchLinks artifact={artifact} />
-        {(artifact.tags ?? []).length > 0 ? (
-          <p className="app-tags">
-            Tags:{" "}
-            {(artifact.tags ?? []).map((tag) => (
-              <Tag key={tag} tone="blue" label={tag} />
-            ))}
-          </p>
-        ) : null}
+        <ArtifactTags artifact={artifact} />
         {finishedFlows(artifact).length > 0 ? (
           <p className="app-tags">
             Finished here:{" "}
@@ -172,6 +165,19 @@ const journeyLabel: Readonly<Record<JourneyEntry["state"]["kind"], string>> = {
   waiting: "Waiting",
   unavailable: "Not available",
 };
+
+/** The tags the artifact's flows gave it, as Studio answers them; nothing without any. */
+function ArtifactTags({ artifact }: { artifact: Artifact }) {
+  const tags = artifact.tags ?? [];
+  return tags.length === 0 ? null : (
+    <p className="app-tags">
+      Tags:{" "}
+      {tags.map((tag) => (
+        <Tag key={tag} tone="blue" label={tag} />
+      ))}
+    </p>
+  );
+}
 
 function JourneyCard({
   entry,
@@ -367,6 +373,7 @@ export function JourneyView({
             : []
         }
       />
+      <ArtifactTags artifact={artifact} />
       <LaunchLinks artifact={artifact} />
       <NextPanel
         next={next}

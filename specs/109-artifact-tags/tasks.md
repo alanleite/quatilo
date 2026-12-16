@@ -11,3 +11,8 @@
 - [x] T009 `examples/workspace/flows/fix.yaml` tags `hotfix`
 - [x] T010 Fast tests and the StudioStore contract on the fake and PostgreSQL
 - [x] T011 Product (Concepts, Workspace), Architecture (Studio, Artifacts, Build your own app), Build status, and the workspace contract of spec 007
+
+## Follow-ups from review
+
+- [ ] T012 [follow-up] needs decision: a database check that `quatilo.artifacts.tags` is sorted and without repeats, which the domain alone guarantees now, at apps/studio/sql/migrations/005-artifact-tags.sql:4, raised by claude-agent/sonnet (code review, round 1); hardening beyond the spec
+- [ ] T013 [follow-up] needs decision: make `tags` and `finishedFlowRuns` required in the Studio web app's API types, which tolerate their absence, at apps/studio-web/src/domain/api.ts, raised by claude-agent/sonnet (code review, round 1); a client tolerance choice

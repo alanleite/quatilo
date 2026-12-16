@@ -137,9 +137,12 @@ test("the archive migration preserves V0 data and permits an archived waiting fl
     await prepareDatabase(sql, undefined, undefined, { coordinated: true }),
   ).toBe("migrated");
   const after = await sql`
-    select md5((to_jsonb(a) - 'updated_at' - 'selection_revision')::text) as hash
+    select md5((to_jsonb(a) - 'updated_at' - 'selection_revision' - 'tags')::text) as hash
     from quatilo.artifacts a where id = ${artifact}`;
   expect(after).toEqual(before);
+  expect([
+    ...(await sql`select tags from quatilo.artifacts where id = ${artifact}`),
+  ]).toEqual([{ tags: [] }]);
   const locked = await sql.begin(async (tx) => {
     await tx`set local role quatilo_components`;
     return tx`select archived_at from quatilo.lock_artifact_archive(${artifact}::uuid)`;
