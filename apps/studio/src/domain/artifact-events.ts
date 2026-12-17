@@ -70,6 +70,16 @@ const fields: Readonly<Record<string, readonly string[]>> = {
     "number",
     "url",
     "commit",
+    "outside",
+  ],
+  "pull-request.closed-outside": [
+    "executionRun",
+    "service",
+    "repository",
+    "number",
+    "url",
+    "by",
+    "at",
   ],
   "pull-request.closed": [
     "executionRun",

@@ -141,7 +141,11 @@ export function mergeState(events: readonly ArtifactEvent[]): MergeState {
       text: "Merged",
       url: safeEventUrl(merged?.url) ?? safeEventUrl(pulls.at(-1)?.url),
     };
-  const closed = events.findLast((e) => e.type === "pull-request.closed");
+  const closed = events.findLast(
+    (e) =>
+      e.type === "pull-request.closed" ||
+      e.type === "pull-request.closed-outside",
+  );
   const lastPull = pulls.at(-1);
   if (
     closed !== undefined &&
@@ -149,14 +153,19 @@ export function mergeState(events: readonly ArtifactEvent[]): MergeState {
   )
     return {
       kind: "not-merged",
-      text: "Closed after a reopening",
+      text:
+        closed.type === "pull-request.closed"
+          ? "Closed after a reopening"
+          : "Closed",
       url: safeEventUrl(closed.url) ?? safeEventUrl(lastPull?.url),
     };
   const cancelled = events.some((e) => e.type === "execution-run.cancelled");
   if (cancelled || stopped !== undefined)
     return { kind: "not-merged", text: "Not merged", url: null };
   if (finished !== undefined)
-    return { kind: "unknown", text: "Unknown", url: null };
+    return lastPull === undefined
+      ? { kind: "unknown", text: "Unknown", url: null }
+      : { kind: "waiting", text: "Open", url: safeEventUrl(lastPull.url) };
   if (pulls.length > 0)
     return {
       kind: "waiting",

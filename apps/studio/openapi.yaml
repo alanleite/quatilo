@@ -923,7 +923,8 @@ paths:
         step and every later step lose their approval and run again; each
         needs its rule again. Refused with `not-found`, then
         `artifact-archived`, `flow-run-not-newest`, `step-not-finished`,
-        `artifact-frozen` (a pull request of the artifact merged),
+        `artifact-frozen` (a pull request of the artifact merged, by the
+        Orchestrator or by a person on the code host),
         `execution-run-going` (an execution holds the artifact) and
         `role-required`; `workspace-invalid` when the teams cannot be read.
         The artifact's finished steps and the step read say beforehand

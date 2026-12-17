@@ -1,6 +1,8 @@
 // The `orchestrator` command: `serve` runs the fact reader `orchestrator`,
 // which starts execution runs from listeners and ends session steps, and the
-// merge watcher, which follows every run in its merge step. It composes the
+// merge watcher, which follows every run in its merge step, then every pull
+// request an execution run opened until it merges or closes, which the
+// reader `orchestrator-pull-requests` lists from the whole log. It composes the
 // adapters with DATABASE_URL, which names the components' database user, and
 // the workspace folder. Nobody calls it: it has no port.
 import { statSync } from "node:fs";
@@ -29,6 +31,12 @@ import { type FactRead, handleFact } from "./app/handle-fact.ts";
 import { handleLaunchFact, launchReaderName } from "./app/managed-launch.ts";
 import { validateWorkspace } from "./app/validate-workspace.ts";
 import { watchLaunchAlerts, watchLaunches } from "./app/watch-launches.ts";
+import {
+  followPullRequests,
+  handlePullRequestFact,
+  type PullRequestFact,
+  pullRequestReaderName,
+} from "./app/follow-pull-requests.ts";
 import { watchMerges } from "./app/watch-merges.ts";
 import { isArgumentsRefused, parseCommand, usage } from "./domain/command.ts";
 import { type FactReadRefused, isFactReadRefused } from "./domain/facts.ts";
@@ -164,8 +172,17 @@ export async function serve(
     name: launchReaderName,
     handle: (fact, tx) => handleLaunchFact(ports, fact, tx),
   });
+  const pullRequestReader = createReader(postgresFactStore(sql), readerClock, {
+    name: pullRequestReaderName,
+    handle: (fact, tx) =>
+      handlePullRequestFact(
+        ports,
+        fact as unknown as PullRequestFact,
+        tx as TransactionSql,
+      ),
+  });
   console.error(
-    `the Orchestrator reads facts after ${position} and watches merges, on the workspace ${workspace}`,
+    `the Orchestrator reads facts after ${position}, watches merges and follows pull requests, on the workspace ${workspace}`,
   );
   let stopping = false;
   const stopped = new Promise<number>((done) => {
@@ -185,6 +202,13 @@ export async function serve(
         }
       } catch (error) {
         console.error(`the merge watcher met a defect: ${reasonOf(error)}`);
+      }
+      try {
+        await followPullRequests(ports);
+      } catch (error) {
+        console.error(
+          `following pull requests met a defect: ${reasonOf(error)}`,
+        );
       }
       const wait =
         (await pollSeconds(ports).catch(
@@ -230,6 +254,7 @@ export async function serve(
     stopped,
     read(reader),
     read(launchReader),
+    read(pullRequestReader),
     watching,
     watchingLaunches,
     watchingAlerts,
@@ -238,6 +263,7 @@ export async function serve(
   await Promise.all([
     reader.stop(),
     launchReader.stop(),
+    pullRequestReader.stop(),
     watching,
     watchingLaunches,
     watchingAlerts,

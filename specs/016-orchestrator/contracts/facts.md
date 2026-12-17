@@ -13,7 +13,8 @@ Each is owned by `orchestrator`, version 1, actor `component/orchestrator`, with
 | `execution-review.wait-changed` | `waiting` (boolean) |
 | `execution-rollout.wait-changed` | `pending: { kind: "resource-check" \| "external-merge", reason }` or null when a new valid check clears a resource hold |
 | `pull-request.branch-updated` | `service`, `repository`, `number`, `url` |
-| `pull-request.merged` | `service`, `repository`, `number`, `url`, `commit` |
+| `pull-request.merged` | `service`, `repository`, `number`, `url`, `commit`; `outside` with `by` and `at`, each nullable, when a person merged it on the code host (added by [spec 112](../../112-merged-outside/spec.md)) |
+| `pull-request.closed-outside` | `service`, `repository`, `number`, `url`, `by`, `at`, each of the last two nullable: a person closed it on the code host without merging (added by [spec 112](../../112-merged-outside/spec.md)) |
 | `pull-request.closed` | `service`, `repository`, `number`, `url`, `branchDeleted`; caused by the `step.reopened` fact; `executionRun` is the artifact's latest execution run (added by [spec 110](../../110-reopen-step/spec.md)) |
 | `execution-run.cancelled` | `kind` (`failed`, `needs`, `limit`, `approval`, `nothing-to-merge`, `merge-timeout`, `merge-refused`, `setup`), `reason`, `need` (null unless needs) |
 | `execution-run.stopped` | `kind` (`partial-merge`, `merge-unknown`), `reason`, `merged` (services merged) |

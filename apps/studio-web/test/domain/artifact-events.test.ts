@@ -587,3 +587,55 @@ test("a reopening reads as who reopened which version, the approvals lost, and t
     1,
   ]);
 });
+
+test("a pull request merged or closed outside Quatilo reads as such, with who when the code host says (specs/112-merged-outside)", () => {
+  const pull = {
+    position: "7",
+    time: "2026-12-17T10:00:01.000Z",
+    artifact: "a1",
+    executionRun: "exec",
+    service: "api",
+    repository: "https://github.com/x/y.git",
+    number: 4,
+    url: "https://github.com/x/y/pull/4",
+  } as const;
+  expect(
+    describeArtifactEvent({
+      ...pull,
+      type: "pull-request.merged",
+      commit: "c0ffee",
+      outside: { by: "rosa", at: "2026-12-17T10:00:00Z" },
+    }),
+  ).toBe("api: PR #4 merged outside Quatilo by rosa");
+  expect(
+    describeArtifactEvent({
+      ...pull,
+      type: "pull-request.merged",
+      commit: "c0ffee",
+      outside: { by: null, at: null },
+    }),
+  ).toBe("api: PR #4 merged outside Quatilo");
+  expect(
+    describeArtifactEvent({
+      ...pull,
+      type: "pull-request.merged",
+      commit: "c",
+    }),
+  ).toBe("api: PR #4 merged");
+  expect(
+    describeArtifactEvent({
+      ...pull,
+      type: "pull-request.closed-outside",
+      by: "tomas",
+      at: null,
+    }),
+  ).toBe("api: PR #4 closed outside Quatilo by tomas");
+  expect(
+    describeArtifactEvent({
+      ...pull,
+      type: "pull-request.closed-outside",
+      by: null,
+      at: null,
+    }),
+  ).toBe("api: PR #4 closed outside Quatilo");
+});

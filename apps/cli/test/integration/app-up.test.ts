@@ -418,6 +418,7 @@ test("quatilo up starts both components with App settings outside their sessions
         { name: "dashboard-001-reader" },
         { name: "005-studio-artifact-tags" },
         { name: "006-studio-reopen-step" },
+        { name: "005-orchestrator-followed-pull-requests" },
         { name: "005-synthetic" },
       ]);
       expect([

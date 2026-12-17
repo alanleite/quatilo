@@ -16,12 +16,18 @@ type PullRequest = {
 };
 type Unreachable = { unreachable: string };
 type MergePolicy = { method: "merge" | "squash" | "rebase"; base: string };
+// Who ended a pull request, by login, and when, each null when the code host does not say (spec 112).
+type PullState =
+  | { state: "open" }
+  | { state: "merged"; commit: string; by: string | null; at: string | null }
+  | { state: "closed"; by: string | null; at: string | null };
 
 type CodeHost = {
   problems: (repositories: readonly string[]) => Promise<readonly string[]>; // token missing, repository not on this host
   findOpen: (repository: string, branch: string, base: string) => Promise<PullRequest | null | Unreachable>;
   discover: (repository: string, branch: string, base: string) => Promise<PullRequest | null | Unreachable>;
   read: (repository: string, number: number) => Promise<PullRequest | Unreachable>;
+  readState: (repository: string, number: number) => Promise<PullState | Unreachable>;
   updateBranch: (repository: string, number: number, head: string) => Promise<"updated" | { refused: string } | Unreachable>;
   merge: (repository: string, number: number, head: string, policy?: MergePolicy) => Promise<{ merged: string } | { refused: string } | { unknown: string }>;
 };
@@ -39,6 +45,7 @@ type CodeHost = {
 | `findOpen` | `GET /repos/{o}/{r}/pulls?state=open&head={o}:{branch}&base={base}`, then `read` |
 | `discover` | `GET /repos/{o}/{r}/pulls?state=all&head={o}:{branch}&base={base}`, then `read` for an open pull request |
 | `read` | `GET /repos/{o}/{r}/pulls/{n}`; GraphQL `reviewDecision` and `headRefOid`; `GET /repos/{o}/{r}/commits/{head}/status?per_page=100` |
+| `readState` (added by [spec 112](../../112-merged-outside/spec.md)) | `GET /repos/{o}/{r}/pulls/{n}`: open; merged with `merge_commit_sha` (unreachable without it, read again at the next pass), `merged_by.login` and `merged_at`; closed with `closed_at`, then `GET /repos/{o}/{r}/issues/{n}` for `closed_by.login`, null when that read fails |
 | `updateBranch` | `PUT /repos/{o}/{r}/pulls/{n}/update-branch` `{ expected_head_sha }`; 202 updated (the update may still be queued), 422 refused |
 | `merge` | `PUT /repos/{o}/{r}/pulls/{n}/merge` `{ sha }` with `merge_method` only for explicit policy, and `commit_title` `<title> (#<n>)` for `squash` (spec 110); 200 merged with its `sha`, 405 refused, 409, rate limit, network failure or 5xx unknown |
 | `closePullRequest` (added by [spec 110](../../110-reopen-step/spec.md)) | `POST /repos/{o}/{r}/issues/{n}/comments` `{ body }`, then `PATCH /repos/{o}/{r}/pulls/{n}` `{ state: "closed" }`; a failed comment does not stop the close |

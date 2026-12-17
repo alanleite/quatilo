@@ -420,5 +420,54 @@ export function orchestratorStoreContract<Tx>(
       await save(store, { ...merging, state: "finished", revision: 1 });
       expect(await store.runsInMerge()).not.toContain(run.id);
     });
+
+    test("followed pull requests are read only while no run of their artifact owns them, and stop on unfollow", async () => {
+      const store = await setup();
+      const run = dispatchedRun("art-store-6");
+      await save(store, run);
+      const write = (f: (tx: Tx) => Promise<void>) =>
+        store.transaction(async (tx) => {
+          await f(tx);
+          return { commit: true, result: null };
+        });
+      const api = {
+        artifact: run.artifact,
+        service: "api",
+        number: 3,
+        url: "https://github.com/example/api/pull/3",
+        executionRun: run.id,
+        since: 10,
+      };
+      const web = { ...api, service: "web", number: 4, url: "w4", since: 11 };
+      await write((tx) => store.followPullRequest(tx, web));
+      await write((tx) => store.followPullRequest(tx, api));
+      expect(await store.pullRequestsToRead()).toEqual([]);
+      expect(
+        await read(store, (tx) => store.followedPullRequest(tx, api)),
+      ).toEqual(api);
+      await save(store, { ...run, state: "finished", revision: 1 });
+      expect(await store.pullRequestsToRead()).toEqual([api, web]);
+      const later = {
+        ...dispatchedRun("art-store-6"),
+        id: "10000000-0000-4000-8000-0000000000dd",
+      };
+      await save(store, later);
+      const moved = { ...api, url: "moved", executionRun: later.id, since: 20 };
+      await write((tx) => store.followPullRequest(tx, moved));
+      expect(await store.pullRequestsToRead()).toEqual([]);
+      await save(store, { ...later, state: "cancelled", revision: 1 });
+      expect(await store.pullRequestsToRead()).toEqual([web, moved]);
+      await write((tx) => store.unfollowPullRequest(tx, moved, 15));
+      expect(
+        await read(store, (tx) => store.followedPullRequest(tx, moved)),
+      ).toEqual(moved);
+      await write((tx) => store.unfollowPullRequest(tx, moved, 21));
+      await write((tx) => store.unfollowPullRequest(tx, web));
+      await write((tx) => store.unfollowPullRequest(tx, web));
+      expect(
+        await read(store, (tx) => store.followedPullRequest(tx, web)),
+      ).toBeNull();
+      expect(await store.pullRequestsToRead()).toEqual([]);
+    });
   });
 }

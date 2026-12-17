@@ -228,6 +228,9 @@ The [Runner](/architecture/runner#code-sessions) puts the session's summary befo
 **After a reopening**\
 The Orchestrator reacts to Studio's `step.reopened` by itself, as it does to a request to run again. From the artifact's latest execution run, it takes the branch, and for each service of the workspace it finds the open pull request from that branch to the base. It comments with who reopened which step of which flow and a link to the step, then closes the pull request, without the reason, which stays in Studio. It then deletes the branch. It records `pull-request.closed` for each pull request it closed, with whether it deleted the branch, caused by the `step.reopened`. A failure at the code host is a line for the operator, and the Orchestrator goes on reading facts. When the run that reopening started finishes, the execution run it starts prepares its first session step from scratch, so no code of the earlier implementation reaches it even when the branch was not deleted. Closing a pull request and commenting on it need the same pull request permission as opening one, and deleting the branch the same contents permission as pushing to it.
 
+**Merged or closed outside Quatilo**\
+The Orchestrator follows every pull request an execution run's sessions opened, from the Runner's `run.pull-request-ready` for each of its work items, until it is merged or closed. A fact reader of its own reads them from the log's first fact, so the follow also covers pull requests reported before it existed, also when the execution declares no merge step and its run finishes with the pull request open. While a run of the artifact is going or in its merge step, the pull requests are that run's; otherwise, at every pass of the merge watcher, it reads each followed pull request through the code host, one read each, and one more when it finds one closed, to learn who closed it. A pull request a person merged on the code host becomes `pull-request.merged` with `outside`: who merged it, by their login on the code host, and when, each null when the code host does not say. One closed without a merge becomes `pull-request.closed-outside`, with who closed it and when. Any merge or close recorded after the pull request's last report ends the follow, the merge step's and a reopening's included, and the follow reads the artifact's facts before recording one, so no merge or close is recorded twice. A merged pull request freezes the artifact, as [Studio](/architecture/studio#reopening-a-step) describes; a closed one does not. A code host that does not answer, or a service the workspace no longer declares, is a line for the operator, and the next pass reads again. The follow uses no webhook and no permission beyond reading pull requests.
+
 **An explicit merge method**\
 When a service selects a method, the Orchestrator keeps it with the pull request for that execution. The Orchestrator's GitHub credential needs access to the repository's merge settings and the target branch's active rules. At merge, the adapter reads both and confirms that the pull request still targets the intended base at the observed head. It uses only the configured method and records a refusal if it cannot verify that the host allows it. GitHub rechecks its own rules when it receives the merge request for that head.
 
@@ -344,10 +347,10 @@ A critical change is the one case where an engineer evaluates the generated code
 ## Facts
 
 **Facts it reads**\
-Every fact a listener names, such as Studio's `flow-run.finished`; the Runner's `run.attempt-ended`, to learn how each step ended; Studio's record of a request to run an execution again; Studio's `step.reopened`; and a person's launch decision.
+Every fact a listener names, such as Studio's `flow-run.finished`; the Runner's `run.attempt-ended`, to learn how each step ended, and its `run.pull-request-ready`, to follow each pull request; Studio's record of a request to run an execution again; Studio's `step.reopened`; and a person's launch decision.
 
 **Facts it writes**\
-An execution run started, each step started and ended with its outcome, a step sent back with what failed, an execution run cancelled with why: what failed, what a step needs, or the person who cancelled it, an execution run stopped for a person after a partial merge, each pull request merged, each pull request closed after a reopening, and an execution run finished. The execution facts' names and payloads are open. It also records `runner.lost`, as [Communication](/architecture/communication#runners) describes.
+An execution run started, each step started and ended with its outcome, a step sent back with what failed, an execution run cancelled with why: what failed, what a step needs, or the person who cancelled it, an execution run stopped for a person after a partial merge, each pull request merged, by its merge step or outside Quatilo, each pull request closed after a reopening or outside Quatilo, and an execution run finished. The execution facts' names and payloads are open. It also records `runner.lost`, as [Communication](/architecture/communication#runners) describes.
 
 `launch.admission-requested` records the completed execution's durable admission. Managed launch activity records queue and phase changes in `launch.progress-changed`, protection in `launch.protection-checked`, product results in `launch.comparison-recorded`, effects in `launch.effect-recorded`, and answers to Studio decisions in `launch.decision-answered`. Studio records `launch.decision-requested` against the current pending request.
 
@@ -357,12 +360,12 @@ Each port is a record of functions, with a real adapter and an in-memory fake th
 
 | Port | What it does | Adapter |
 | ---- | ------------ | ------- |
-| OrchestratorStore | Keeps execution copies, execution runs, their steps and their state | PostgreSQL |
+| OrchestratorStore | Keeps execution copies, execution runs, their steps and their state, and the pull requests it follows | PostgreSQL |
 | WorkRequests | Enqueues `session.run` inside the Orchestrator's transaction | The work queue in `packages/work-queue` |
 | Facts | Reads the facts it follows and the facts of an artifact, and writes its own | The fact log in `packages/fact-log` |
 | ContentStore | Reads the outcome file a session step wrote, by hash | PostgreSQL, through `packages/content-store` |
 | Workspace | Reads `listeners/`, `executions/`, `services/`, `scripts/` and `.env` | The local folder |
-| CodeHost | Reads pull requests and their checks, updates a branch, merges, comments on and closes a pull request, and deletes a branch | GitHub; other code hosts later as plugins |
+| CodeHost | Reads pull requests, their checks and whether they merged or closed, updates a branch, merges, comments on and closes a pull request, and deletes a branch | GitHub; other code hosts later as plugins |
 | CapabilityPlugins | Invokes capability providers and returns their validated results | The separate-process plugin host |
 | ExperimentSimulator | Invokes the experiment simulation | The disk-backed experiment simulator |
 | AlertDigest | Computes a digest of an alert message for operation identity | SHA-256 |
@@ -371,7 +374,7 @@ Each port is a record of functions, with a real adapter and an in-memory fake th
 | Ids | Gives new identifiers | Random UUIDs |
 
 **What the domain decides**\
-The pure domain matches facts to listeners, decides an execution run's next step from the last step's outcome and the limits it declares, a missing or malformed outcome counting as a failure, decides when every pull request is ready and the order of the merges, and decides whether a person may ask to run an execution again. The use cases perform each decision through the ports.
+The pure domain matches facts to listeners, decides an execution run's next step from the last step's outcome and the limits it declares, a missing or malformed outcome counting as a failure, decides when every pull request is ready and the order of the merges, decides which fact a pull request merged or closed outside Quatilo makes, and decides whether a person may ask to run an execution again. The use cases perform each decision through the ports.
 
 ## Rules it keeps
 

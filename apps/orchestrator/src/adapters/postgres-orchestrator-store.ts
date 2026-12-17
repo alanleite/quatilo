@@ -4,6 +4,7 @@
 import { mergeMethod, previewPorts } from "@quatilo/contracts";
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
+import type { FollowedPull } from "../domain/follow.ts";
 import { validateLaunchFact } from "../domain/launch.ts";
 import { managedLaunchSchema } from "../domain/managed-launch.ts";
 import {
@@ -15,6 +16,15 @@ import type { OrchestratorStore } from "../ports.ts";
 
 const text = z.string();
 const nullableText = z.string().nullable();
+
+const followedOf = (row: Readonly<Record<string, unknown>>): FollowedPull => ({
+  artifact: String(row.artifact),
+  service: String(row.service),
+  number: Number(row.number),
+  url: String(row.url),
+  executionRun: String(row.execution_run),
+  since: Number(row.since),
+});
 const need = z.enum(["decision", "input", "plan-change"]).nullable();
 const prepare = z.enum(["continue", "update", "from-scratch"]);
 const onFail = z.strictObject({ backTo: text }).nullable();
@@ -249,6 +259,44 @@ export function createPostgresOrchestratorStore(
       const rows = await sql`select id::text from quatilo.execution_runs
         where in_merge order by started_at, id`;
       return rows.map((r) => r.id as string);
+    },
+
+    async followPullRequest(tx, pull) {
+      await tx`insert into quatilo.followed_pull_requests
+          (artifact, service, number, url, execution_run, since)
+        values (${pull.artifact}, ${pull.service}, ${pull.number}, ${pull.url},
+          ${pull.executionRun}, ${pull.since})
+        on conflict (artifact, service, number) do update
+          set url = excluded.url, execution_run = excluded.execution_run,
+            since = excluded.since`;
+    },
+
+    async unfollowPullRequest(tx, key, before) {
+      await tx`delete from quatilo.followed_pull_requests
+        where artifact = ${key.artifact} and service = ${key.service}
+          and number = ${key.number}
+          and (${before ?? null}::bigint is null or since < ${before ?? null}::bigint)`;
+    },
+
+    async followedPullRequest(tx, key) {
+      const rows = await tx`select artifact, service, number, url,
+          execution_run::text as execution_run, since
+        from quatilo.followed_pull_requests
+        where artifact = ${key.artifact} and service = ${key.service}
+          and number = ${key.number}
+        for update`;
+      const row = rows[0];
+      return row === undefined ? null : followedOf(row);
+    },
+
+    async pullRequestsToRead() {
+      const rows = await sql`select p.artifact, p.service, p.number, p.url,
+          p.execution_run::text as execution_run, p.since
+        from quatilo.followed_pull_requests p
+        where not exists (select 1 from quatilo.execution_runs r
+          where r.artifact = p.artifact and (r.state = 'going' or r.in_merge))
+        order by p.since`;
+      return rows.map(followedOf);
     },
 
     async saveRun(tx, run) {

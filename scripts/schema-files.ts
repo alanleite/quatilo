@@ -12,4 +12,5 @@ export const migrationFiles = [
   "apps/dashboard/sql/migrations/001-dashboard-reader.sql",
   "apps/studio/sql/migrations/005-artifact-tags.sql",
   "apps/studio/sql/migrations/006-reopen-step.sql",
+  "apps/orchestrator/migrations/005-followed-pull-requests.sql",
 ] as const;

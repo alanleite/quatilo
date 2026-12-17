@@ -1,5 +1,6 @@
 // The in-memory OrchestratorStore, on the shared fake database.
 
+import { type FollowedKey, ownsItsPulls } from "../domain/follow.ts";
 import { validateLaunchFact } from "../domain/launch.ts";
 import { terminalLaunch } from "../domain/managed-launch.ts";
 import {
@@ -9,6 +10,9 @@ import {
 } from "../domain/run.ts";
 import type { OrchestratorStore } from "../ports.ts";
 import type { FakeDatabase, FakeTx } from "./fake-database.ts";
+
+const keyOf = (key: FollowedKey) =>
+  `${key.artifact}\u0000${key.service}\u0000${key.number}`;
 
 export function createFakeOrchestratorStore(
   db: FakeDatabase,
@@ -74,6 +78,28 @@ export function createFakeOrchestratorStore(
         )
         .toSorted((a, b) => a.startedAt.localeCompare(b.startedAt))
         .map((r) => r.id);
+    },
+    async followPullRequest(tx, pull) {
+      tx.state.followed.set(keyOf(pull), { ...pull });
+    },
+    async unfollowPullRequest(tx, key, before) {
+      const row = tx.state.followed.get(keyOf(key));
+      if (row !== undefined && (before === undefined || row.since < before))
+        tx.state.followed.delete(keyOf(key));
+    },
+    async followedPullRequest(tx, key) {
+      return tx.state.followed.get(keyOf(key)) ?? null;
+    },
+    async pullRequestsToRead() {
+      const state = db.committed();
+      return [...state.followed.values()]
+        .filter(
+          (p) =>
+            ![...state.runs.values()].some(
+              (run) => run.artifact === p.artifact && ownsItsPulls(run),
+            ),
+        )
+        .toSorted((a, b) => a.since - b.since);
     },
     async saveRun(tx, run) {
       const other = [...tx.state.runs.values()].find(

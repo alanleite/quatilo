@@ -224,6 +224,13 @@ async function closeAfterReopening<Tx>(
       continue;
     }
     if (open !== null) {
+      // Holding the followed row while closing keeps the follow from
+      // recording this close as one made outside.
+      await ports.store.followedPullRequest(tx, {
+        artifact,
+        service: service.id,
+        number: open.number,
+      });
       const closed = await ports.codeHost.closePullRequest(
         service.repository,
         open.number,
@@ -270,6 +277,11 @@ async function closeAfterReopening<Tx>(
         },
       },
     ]);
+    await ports.store.unfollowPullRequest(tx, {
+      artifact,
+      service: service.id,
+      number: open.number,
+    });
   }
 }
 
