@@ -399,8 +399,12 @@ export function describeArtifactEvent(event: ArtifactEvent): string {
       return event.waiting
         ? "Waiting for review approval"
         : "Review wait ended";
-    case "pull-request.merged":
-      return `${text(event.service)}: PR #${text(event.number)} merged`;
+    case "pull-request.merged": {
+      const outside = event.outside as Readonly<{ by?: Json }> | undefined;
+      return `${text(event.service)}: PR #${text(event.number)} merged${outside === undefined || outside === null ? "" : ` outside Quatilo${text(outside.by) === "" ? "" : ` by ${text(outside.by)}`}`}`;
+    }
+    case "pull-request.closed-outside":
+      return `${text(event.service)}: PR #${text(event.number)} closed outside Quatilo${text(event.by) === "" ? "" : ` by ${text(event.by)}`}`;
     case "pull-request.closed":
       return `${text(event.service)}: PR #${text(event.number)} closed after a reopening${event.branchDeleted === true ? " · branch deleted" : ""}`;
     case "step.reopened":

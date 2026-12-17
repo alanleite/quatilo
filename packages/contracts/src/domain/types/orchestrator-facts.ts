@@ -22,6 +22,8 @@ const pull = {
   number: positive,
   url: z.string().min(1),
 };
+const login = z.string().min(1).nullable();
+const endedAt = z.iso.datetime().nullable();
 
 const orchestratorFact = <const T extends string, S extends z.ZodRawShape>(
   type: T,
@@ -86,9 +88,26 @@ export const orchestratorFactTypes = [
     waiting: z.boolean(),
   }),
   orchestratorFact("pull-request.branch-updated", pull),
+  /**
+   * A pull request merged. `outside` is present when a person merged it on
+   * the code host, which the Orchestrator saw while following it: who
+   * merged it, by their login on the code host, and when, each null when
+   * the code host does not say (specs/112-merged-outside).
+   */
   orchestratorFact("pull-request.merged", {
     ...pull,
     commit: z.string().min(1),
+    outside: z.strictObject({ by: login, at: endedAt }).optional(),
+  }),
+  /**
+   * A person closed a pull request without merging it on the code host,
+   * which the Orchestrator saw while following it: who and when, each null
+   * when the code host does not say (specs/112-merged-outside).
+   */
+  orchestratorFact("pull-request.closed-outside", {
+    ...pull,
+    by: login,
+    at: endedAt,
   }),
   /**
    * The Orchestrator closed an open pull request of the artifact's branch,

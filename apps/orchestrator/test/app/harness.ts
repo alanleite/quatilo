@@ -2,6 +2,11 @@
 // facts and the Runner's attempt ends.
 import type { OrchestratorPorts } from "../../src/app/context.ts";
 import { type FactRead, handleFact } from "../../src/app/handle-fact.ts";
+import {
+  followPullRequests,
+  handlePullRequestFact,
+  type PullRequestFact,
+} from "../../src/app/follow-pull-requests.ts";
 import { watchMerges } from "../../src/app/watch-merges.ts";
 import { type Event, isFactReadRefused } from "../../src/domain/facts.ts";
 import type { ExecutionRun } from "../../src/domain/run.ts";
@@ -194,6 +199,63 @@ export function orchestrator() {
     endItem(run().waiting as string, ending);
 
   const watch = () => watchMerges(ports);
+  let pullRequestPosition = 0;
+  /** Plays the reader `orchestrator-pull-requests` over every fact after its position. */
+  async function readPullRequestFacts() {
+    for (;;) {
+      const next = db
+        .committed()
+        .facts.find((f) => f.order > pullRequestPosition);
+      if (next === undefined) return;
+      await db.transaction(async (tx) => {
+        await handlePullRequestFact(
+          ports,
+          { ...next.event, order: next.order } as unknown as PullRequestFact,
+          tx,
+        );
+        return { commit: true, result: null };
+      });
+      pullRequestPosition = next.order;
+    }
+  }
+  const follow = async () => {
+    await readPullRequestFacts();
+    await followPullRequests(ports);
+  };
+
+  /** Plays the Runner: reports the pull request of a service for the work item, as the fact log holds it. */
+  async function pullRequestReady(
+    workItem: string,
+    service: string,
+    number: number,
+    url: string,
+  ) {
+    const runId = db.committed().workItems.get(workItem);
+    const flowRun =
+      (runId === undefined ? undefined : db.committed().runs.get(runId))
+        ?.flowRun ?? "fr-elsewhere";
+    await seed([
+      {
+        id: nextFactId(),
+        type: "run.pull-request-ready",
+        version: 1,
+        time: clock.now(),
+        producer: "runner",
+        actor: { kind: "component", id: "runner/r1" },
+        flowRun,
+        causedBy: workItem,
+        payload: {
+          runId: workItem,
+          attempt: 1,
+          service,
+          number,
+          url,
+          opened: true,
+        },
+      },
+    ]);
+    await readPullRequestFacts();
+  }
 
   return {
     ports,
@@ -228,6 +290,10 @@ export function orchestrator() {
     endItem,
     endWaiting,
     watch,
+    follow,
+    followPass: () => followPullRequests(ports),
+    pullRequestReady,
+    readPullRequestFacts,
   };
 }
 

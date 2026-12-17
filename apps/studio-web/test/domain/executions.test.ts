@@ -310,3 +310,55 @@ test("a pull request closed after a reopening is not merged, and links to it (sp
     url: "https://github.com/acme/api/pull/13",
   });
 });
+
+test("a finished run's pull request is open until the Orchestrator sees it merged or closed outside Quatilo (specs/112-merged-outside)", () => {
+  const ready = event(2, "run.pull-request-ready", {
+    executionRun: first,
+    service: "api",
+    number: 12,
+    url: "https://github.com/acme/api/pull/12",
+  });
+  const finished = event(3, "execution-run.finished", {
+    executionRun: first,
+    merged: [],
+  });
+  const ended = (position: number, type: string, extra = {}) =>
+    event(position, type, {
+      executionRun: first,
+      service: "api",
+      repository: "acme/api",
+      number: 12,
+      url: "https://github.com/acme/api/pull/12",
+      ...extra,
+    });
+  const open = [started(1, first), ready, finished];
+  expect(mergeState(open)).toEqual({
+    kind: "waiting",
+    text: "Open",
+    url: "https://github.com/acme/api/pull/12",
+  });
+  expect(
+    mergeState([
+      ...open,
+      ended(4, "pull-request.merged", {
+        commit: "c0ffee",
+        outside: { by: "rosa", at: null },
+      }),
+    ]),
+  ).toEqual({
+    kind: "merged",
+    text: "Merged",
+    url: "https://github.com/acme/api/pull/12",
+  });
+  expect(
+    mergeState([
+      ...open,
+      ended(4, "pull-request.closed-outside", { by: null, at: null }),
+    ]),
+  ).toEqual({
+    kind: "not-merged",
+    text: "Closed",
+    url: "https://github.com/acme/api/pull/12",
+  });
+  expect(mergeState([started(1, first), finished]).text).toBe("Unknown");
+});

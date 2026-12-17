@@ -175,6 +175,16 @@ function writeWorkspace(apiUrl: string) {
     }),
   );
   write(
+    "flows/ship.yaml",
+    dump({
+      version: 1,
+      id: "ship",
+      name: "Ship",
+      steps: [form("spec"), form("plan")],
+      reopen: { roles: ["engineering"] },
+    }),
+  );
+  write(
     "flows/other.yaml",
     dump({ version: 1, id: "other", name: "Other", steps: [form("spec")] }),
   );
@@ -201,6 +211,23 @@ function writeWorkspace(apiUrl: string) {
   delete (firstSession as { model?: string }).model;
   firstSession.skill = "library-proof";
   write("executions/implement.yaml", dump(execution));
+  write(
+    "listeners/implement-after-ship.yaml",
+    dump({
+      ...listenerYaml,
+      id: "implement-after-ship",
+      flow: "ship",
+      do: [{ execute: "implement-open" }],
+    }),
+  );
+  write(
+    "executions/implement-open.yaml",
+    dump({
+      ...execution,
+      id: "implement-open",
+      steps: execution.steps.filter((step) => step.id !== "merge"),
+    }),
+  );
   write(
     "listeners/rollout.yaml",
     dump({
@@ -456,7 +483,14 @@ afterAll(async () => {
 
 /** People approve a `change` flow run through the Studio API: spec, then plan. */
 async function approvedChange(): Promise<string> {
-  const started = await api("POST", "/flow-runs", { flow: "change" });
+  return (await approvedFlow("change")).artifact;
+}
+
+/** People approve a run of the flow, `change` or `ship`, through the Studio API: spec, then plan. */
+async function approvedFlow(
+  flow: string,
+): Promise<Readonly<{ artifact: string; flowRun: string }>> {
+  const started = await api("POST", "/flow-runs", { flow });
   expect(started.status).toBe(201);
   const flowRun = started.body.flowRun as string;
   for (const step of ["spec", "plan"]) {
@@ -470,7 +504,7 @@ async function approvedChange(): Promise<string> {
     );
     expect(reacted.body).toEqual({ state: "finished" });
   }
-  return started.body.artifact as string;
+  return { artifact: started.body.artifact as string, flowRun };
 }
 
 const storedFacts = (artifact: string) => {
@@ -516,6 +550,7 @@ async function playUntilEnded(
     "execution-run.cancelled",
     "execution-run.stopped",
   ],
+  reportPullRequests = false,
 ): Promise<RunFact[]> {
   const queue = [...plays];
   return waitFor(
@@ -527,7 +562,7 @@ async function playUntilEnded(
         if (next === undefined)
           throw new Error(`no play left for ${claimed.payload.input.step}`);
         return next(claimed);
-      });
+      }, reportPullRequests);
       return runFacts(artifact);
     },
     (facts) => facts.some((f) => ended.includes(f.type)),
@@ -1823,6 +1858,92 @@ describe("an approved plan reaches main, in dependency order (US1, US3, US4)", (
       token,
     );
   }, 60_000);
+});
+
+describe("pull requests merged or closed outside Quatilo (specs/112-merged-outside)", () => {
+  test.each(["merged", "closed"] as const)(
+    "a pull request %s on the code host after its run finished is recorded, shown in the activity, and decides whether Reopen stays",
+    async (end) => {
+      const { artifact, flowRun } = await approvedFlow("ship");
+      const facts = await playUntilEnded(
+        artifact,
+        [done({ api: { "api.txt": `shipped ${end}\n` } }), done()],
+        undefined,
+        true,
+      );
+      expect(facts.map((f) => f.type)).toContain("execution-run.finished");
+      expect(facts.map((f) => f.type)).not.toContain("pull-request.merged");
+      const started = facts.find((f) => f.type === "execution-run.started");
+      const pull = control
+        .pulls()
+        .find(
+          (p) =>
+            p.branch === started?.payload.branch &&
+            p.repository === services[0]?.url,
+        );
+      if (pull === undefined) throw new Error("no pull request was opened");
+      const before = await api("GET", `/flow-runs/${flowRun}/steps/plan`);
+      expect(before.body.reopen).toEqual({ canReopen: true });
+      if (end === "merged")
+        control.mergeOutside(pull.repository, pull.number, {
+          by: "rosa",
+          at: "2026-12-17T10:00:00Z",
+          commit: mergeInFixture(pull),
+        });
+      else
+        control.closeOutside(pull.repository, pull.number, {
+          by: "tomas",
+          at: "2026-12-17T11:00:00Z",
+        });
+      const type =
+        end === "merged"
+          ? "pull-request.merged"
+          : "pull-request.closed-outside";
+      const recorded = await waitFor(
+        () => runFacts(artifact),
+        (all) => all.some((f) => f.type === type),
+      );
+      const fact = recorded.find((f) => f.type === type);
+      expect(fact?.payload).toMatchObject({
+        service: "api",
+        repository: pull.repository,
+        number: pull.number,
+        ...(end === "merged"
+          ? { outside: { by: "rosa", at: "2026-12-17T10:00:00Z" } }
+          : { by: "tomas", at: "2026-12-17T11:00:00Z" }),
+      });
+      const events = await waitFor(
+        () => api("GET", `/artifacts/${artifact}/events`),
+        (read) =>
+          ((read.body.events ?? []) as { type: string }[]).some(
+            (e) => e.type === type,
+          ),
+      );
+      expect(
+        ((events.body.events ?? []) as Record<string, unknown>[]).find(
+          (e) => e.type === type,
+        ),
+      ).toMatchObject(
+        end === "merged"
+          ? { number: pull.number, outside: { by: "rosa" } }
+          : { number: pull.number, by: "tomas" },
+      );
+      const after = await api("GET", `/flow-runs/${flowRun}/steps/plan`);
+      expect(after.body.reopen).toEqual(
+        end === "merged"
+          ? {
+              canReopen: false,
+              reason: expect.objectContaining({ code: "artifact-frozen" }),
+            }
+          : { canReopen: true },
+      );
+      await Bun.sleep(500);
+      expect(
+        (await runFacts(artifact)).filter((f) => f.type === type),
+      ).toHaveLength(1);
+    },
+    60_000,
+  );
 });
 
 describe("running an execution again (specs/036-rerun-execution)", () => {

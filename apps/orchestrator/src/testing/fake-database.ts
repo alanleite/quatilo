@@ -2,6 +2,7 @@
 // Facts share: transactions run one at a time, each on a copy of the state,
 // kept only when it commits.
 import type { Event } from "../domain/facts.ts";
+import type { FollowedPull } from "../domain/follow.ts";
 import type { ManagedLaunch } from "../domain/managed-launch.ts";
 import type { ExecutionRun } from "../domain/run.ts";
 
@@ -17,6 +18,8 @@ export type FakeState = {
   knownArtifacts: Set<string>;
   launches: Map<string, Event[]>;
   managedLaunches: Map<string, ManagedLaunch>;
+  /** The followed pull requests by their key. */
+  followed: Map<string, FollowedPull>;
 };
 
 export type FakeTx = Readonly<{ state: FakeState }>;
@@ -39,6 +42,7 @@ const empty = (): FakeState => ({
   knownArtifacts: new Set(),
   launches: new Map(),
   managedLaunches: new Map(),
+  followed: new Map(),
 });
 
 export function createFakeDatabase(): FakeDatabase {

@@ -17,6 +17,7 @@ import type {
   Unreachable,
   UpdateAnswer,
 } from "./domain/merge.ts";
+import type { FollowedKey, FollowedPull, PullState } from "./domain/follow.ts";
 import type { ExecutionRun, MergePolicy } from "./domain/run.ts";
 import type { ManagedLaunch } from "./domain/managed-launch.ts";
 import type { CloseAnswer, DeleteAnswer } from "./domain/pull-request.ts";
@@ -44,6 +45,28 @@ export type OrchestratorStore<Tx> = Readonly<{
   holdingRun: (tx: Tx, artifact: string) => Promise<string | null>;
   /** The runs going in their merge step, the oldest first. */
   runsInMerge: () => Promise<readonly string[]>;
+  /** Follows the pull request, or moves it to the run that reported it again. */
+  followPullRequest: (tx: Tx, pull: FollowedPull) => Promise<void>;
+  /**
+   * Stops following the pull request, only when it was last reported before
+   * the fact at `before` when one is given; one not followed changes nothing.
+   */
+  unfollowPullRequest: (
+    tx: Tx,
+    key: FollowedKey,
+    before?: number,
+  ) => Promise<void>;
+  /** The followed pull request, its row locked until the transaction ends, or null. */
+  followedPullRequest: (
+    tx: Tx,
+    key: FollowedKey,
+  ) => Promise<FollowedPull | null>;
+  /**
+   * The pull requests followed on artifacts where no run owns its pull
+   * requests now, being going or in its merge step, in the order they were
+   * last reported.
+   */
+  pullRequestsToRead: () => Promise<readonly FollowedPull[]>;
   /**
    * Inserts or replaces the run, and maps its waiting work item to it. A
    * second run holding the same artifact is refused, as a defect.
@@ -121,6 +144,11 @@ export type CodeHost = Readonly<{
     repository: string,
     number: number,
   ) => Promise<PullRequest | Unreachable>;
+  /** Whether the pull request is open, merged or closed, with who ended it and when when the host says. */
+  readState: (
+    repository: string,
+    number: number,
+  ) => Promise<PullState | Unreachable>;
   /** Brings the base into the pull request's branch, only at `head`. */
   updateBranch: (
     repository: string,

@@ -168,6 +168,63 @@ export function codeHostContract(
       h.control.setDown(false);
     });
 
+    test("reading a pull request's state says open, merged or closed, with who and when when the host says", async () => {
+      const h = await setup();
+      const open = h.control.open(apiRepository, {
+        branch: "quatilo/art-state-open",
+        base: "main",
+        head: "o1",
+      });
+      expect(await h.host.readState(apiRepository, open)).toEqual({
+        state: "open",
+      });
+      const merged = h.control.open(apiRepository, {
+        branch: "quatilo/art-state-merged",
+        base: "main",
+        head: "m1",
+      });
+      h.control.mergeOutside(apiRepository, merged, {
+        by: "rosa",
+        at: "2026-12-17T10:00:00Z",
+        commit: "c0ffee",
+      });
+      expect(await h.host.readState(apiRepository, merged)).toEqual({
+        state: "merged",
+        commit: "c0ffee",
+        by: "rosa",
+        at: "2026-12-17T10:00:00Z",
+      });
+      const closed = h.control.open(apiRepository, {
+        branch: "quatilo/art-state-closed",
+        base: "main",
+        head: "x1",
+      });
+      h.control.closeOutside(apiRepository, closed, {
+        by: "tomas",
+        at: "2026-12-17T11:00:00Z",
+      });
+      expect(await h.host.readState(apiRepository, closed)).toEqual({
+        state: "closed",
+        by: "tomas",
+        at: "2026-12-17T11:00:00Z",
+      });
+      const silent = h.control.open(apiRepository, {
+        branch: "quatilo/art-state-silent",
+        base: "main",
+        head: "s1",
+      });
+      h.control.closeOutside(apiRepository, silent, { by: null, at: null });
+      expect(await h.host.readState(apiRepository, silent)).toMatchObject({
+        state: "closed",
+        by: null,
+      });
+      h.control.setDown(true);
+      expect(await h.host.readState(apiRepository, open)).toEqual({
+        unreachable: expect.any(String),
+      });
+      h.control.setDown(false);
+    });
+
     test("discovery finds open and previously merged pulls, but not closed pulls", async () => {
       const h = await setup();
       expect(await h.host.discover(apiRepository, branch, "main")).toBeNull();

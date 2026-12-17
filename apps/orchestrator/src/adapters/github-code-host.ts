@@ -12,6 +12,7 @@ import type {
   Unreachable,
   UpdateAnswer,
 } from "../domain/merge.ts";
+import type { PullState } from "../domain/follow.ts";
 import type { CloseAnswer, DeleteAnswer } from "../domain/pull-request.ts";
 import type { MergePolicy } from "../domain/run.ts";
 import { tokenVariable } from "../domain/workspace.ts";
@@ -58,6 +59,20 @@ const messageOf = (body: unknown): string => {
 
 const describe = (a: Answer): string =>
   a.kind === "failed" ? a.reason : `GitHub answered ${a.status}`;
+
+/** A GitHub user's login, or null when GitHub names none. */
+const loginOf = (user: unknown): string | null => {
+  const login = (user as { login?: unknown } | null)?.login;
+  return typeof login === "string" && login !== "" ? login : null;
+};
+
+/** A GitHub time in UTC, or null when it is missing or malformed. */
+const timeOf = (value: unknown): string | null =>
+  typeof value === "string" &&
+  /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(value) &&
+  Number.isFinite(Date.parse(value))
+    ? value
+    : null;
 
 function checksOf(statuses: unknown): readonly Check[] {
   const s = statuses as {
@@ -423,6 +438,54 @@ export function createGitHubCodeHost(
     },
 
     read,
+
+    async readState(repository, number): Promise<PullState | Unreachable> {
+      const path = repo(repository);
+      if (path === null) return offHost(repository);
+      const pull = await call("GET", `${path}/pulls/${number}`);
+      if (pull.kind !== "answered" || pull.status !== 200)
+        return { unreachable: describe(pull) };
+      const p = pull.body as {
+        number?: unknown;
+        state?: unknown;
+        merged?: unknown;
+        merge_commit_sha?: unknown;
+        merged_at?: unknown;
+        closed_at?: unknown;
+        merged_by?: { login?: unknown } | null;
+        head?: { sha?: unknown };
+      } | null;
+      if (
+        typeof p !== "object" ||
+        p === null ||
+        p.number !== number ||
+        (p.state !== "open" && p.state !== "closed")
+      )
+        return { unreachable: "GitHub answered 200 with an unexpected body" };
+      if (p.state === "open") return { state: "open" };
+      if (p.merged === true) {
+        const commit =
+          typeof p.merge_commit_sha === "string" && p.merge_commit_sha !== ""
+            ? p.merge_commit_sha
+            : typeof p.head?.sha === "string" && p.head.sha !== ""
+              ? p.head.sha
+              : null;
+        if (commit === null)
+          return { unreachable: "GitHub answered a merge without its commit" };
+        return {
+          state: "merged",
+          commit,
+          by: loginOf(p.merged_by),
+          at: timeOf(p.merged_at),
+        };
+      }
+      const issue = await call("GET", `${path}/issues/${number}`);
+      const closedBy =
+        issue.kind === "answered" && issue.status === 200
+          ? loginOf((issue.body as { closed_by?: unknown } | null)?.closed_by)
+          : null;
+      return { state: "closed", by: closedBy, at: timeOf(p.closed_at) };
+    },
 
     async updateBranch(repository, number, head): Promise<UpdateAnswer> {
       const path = repo(repository);

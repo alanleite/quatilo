@@ -37,7 +37,11 @@ function pullJson(p: FakePull) {
     html_url: pullUrl(p.repository, p.number),
     state: p.state === "open" ? "open" : "closed",
     merged: p.state === "merged",
-    merged_at: p.state === "merged" ? "2026-01-01T00:00:00Z" : null,
+    merged_at:
+      p.state === "merged" ? (p.endedAt ?? "2026-01-01T00:00:00Z") : null,
+    merged_by: p.state === "merged" && p.endedBy ? { login: p.endedBy } : null,
+    closed_at:
+      p.state === "open" ? null : (p.endedAt ?? "2026-01-01T00:00:00Z"),
     merge_commit_sha: p.state === "merged" ? p.mergeCommit : null,
     mergeable: p.state === "open" ? p.mergeable : null,
     mergeable_state:
@@ -150,6 +154,23 @@ export function startStandIn(control: CodeHostControl): StandIn {
         return answer === "commented"
           ? json(201, { id: 1, body: body.body })
           : json(404, { message: answer.refused });
+      }
+      if (
+        kind === "issues" &&
+        a !== undefined &&
+        b === undefined &&
+        request.method === "GET"
+      ) {
+        const pull = pulls.find((p) => p.number === Number(a));
+        if (pull === undefined) return json(404, { message: "Not Found" });
+        return json(200, {
+          number: pull.number,
+          state: pull.state === "open" ? "open" : "closed",
+          closed_by:
+            pull.state !== "open" && pull.endedBy
+              ? { login: pull.endedBy }
+              : null,
+        });
       }
       if (kind === undefined && request.method === "GET") {
         const repository = pulls[0]?.repository;

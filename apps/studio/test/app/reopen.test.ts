@@ -446,6 +446,36 @@ describe("refusals", () => {
     });
   });
 
+  test("a pull request merged outside Quatilo freezes the artifact; one closed outside does not (specs/112-merged-outside)", async () => {
+    const s = await setup();
+    const { flowRun, artifact } = await finishedIdea(s);
+    const reopen = () =>
+      s.call("GET", `/flow-runs/${flowRun}/steps/describe`, "bea");
+    await orchestratorFacts(s, artifact, flowRun, [
+      { type: "execution-run.started", payload: { executionRun: "e1" } },
+      { type: "execution-run.finished", payload: { executionRun: "e1" } },
+      {
+        type: "pull-request.closed-outside",
+        payload: { executionRun: "e1", number: 7, by: "tomas", at: null },
+      },
+    ]);
+    expect((await reopen()).body.reopen).toEqual({ canReopen: true });
+    await orchestratorFacts(s, artifact, flowRun, [
+      {
+        type: "pull-request.merged",
+        payload: {
+          executionRun: "e1",
+          number: 8,
+          outside: { by: "rosa", at: "2026-12-17T10:00:00Z" },
+        },
+      },
+    ]);
+    expect((await reopen()).body.reopen).toMatchObject({
+      canReopen: false,
+      reason: { code: "artifact-frozen" },
+    });
+  });
+
   test("a running or stopped execution, or an unread flow end, refuses until it ends", async () => {
     const s = await setup();
     const { flowRun, artifact } = await finishedIdea(s);

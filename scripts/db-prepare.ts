@@ -154,6 +154,10 @@ export const migrations: readonly Migration[] = [
     name: "006-studio-reopen-step",
     text: readFileSync(join(repositoryRoot, migrationFiles[10]), "utf8"),
   },
+  {
+    name: "005-orchestrator-followed-pull-requests",
+    text: readFileSync(join(repositoryRoot, migrationFiles[11]), "utf8"),
+  },
 ];
 
 export async function prepareDatabase(

@@ -25,6 +25,9 @@ export type FakePull = {
   title: string;
   /** The comments on it, in order. */
   comments: string[];
+  /** Who merged or closed it on the host and when, absent or null when the host does not say. */
+  endedBy?: string | null;
+  endedAt?: string | null;
 };
 
 export type CodeHostControl = Readonly<{
@@ -53,6 +56,18 @@ export type CodeHostControl = Readonly<{
     repository: string,
     number: number,
     change: Partial<FakePull>,
+  ) => void;
+  /** A person merges the open pull request on the host, as someone outside the Orchestrator does. */
+  mergeOutside: (
+    repository: string,
+    number: number,
+    ended: Readonly<{ by: string | null; at: string | null; commit?: string }>,
+  ) => void;
+  /** A person closes the open pull request on the host without merging it. */
+  closeOutside: (
+    repository: string,
+    number: number,
+    ended: Readonly<{ by: string | null; at: string | null }>,
   ) => void;
   /** The code host cannot be reached while down. */
   setDown: (down: boolean) => void;
@@ -267,6 +282,27 @@ export function createFakeCodeHost(
         throw new Error(`no pull request ${repository} #${number}`);
       Object.assign(p, change);
     },
+    mergeOutside(repository, number, ended) {
+      const p = find(repository, number);
+      if (p?.state !== "open")
+        throw new Error(`no open pull request ${repository} #${number}`);
+      Object.assign(p, {
+        state: "merged",
+        mergeCommit: ended.commit ?? `outside-${p.number}`,
+        endedBy: ended.by,
+        endedAt: ended.at,
+      });
+    },
+    closeOutside(repository, number, ended) {
+      const p = find(repository, number);
+      if (p?.state !== "open")
+        throw new Error(`no open pull request ${repository} #${number}`);
+      Object.assign(p, {
+        state: "closed",
+        endedBy: ended.by,
+        endedAt: ended.at,
+      });
+    },
     setDown: (d) => {
       down = d;
     },
@@ -339,6 +375,17 @@ export function createFakeCodeHost(
       return p === undefined
         ? { unreachable: `no pull request #${number}` }
         : toPullRequest(p, pullUrl(repository, number));
+    },
+    async readState(repository, number) {
+      calls.push("readState");
+      if (down) return unreachable;
+      const p = find(repository, number);
+      if (p === undefined) return { unreachable: `no pull request #${number}` };
+      if (p.state === "open") return { state: "open" };
+      const ended = { by: p.endedBy ?? null, at: p.endedAt ?? null };
+      return p.state === "merged"
+        ? { state: "merged", commit: p.mergeCommit ?? p.head, ...ended }
+        : { state: "closed", ...ended };
     },
     async updateBranch(repository, number, head) {
       calls.push("updateBranch");

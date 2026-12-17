@@ -16,7 +16,10 @@ import {
 } from "@quatilo/fact-log";
 import { claimWork, finishWork, postgresWorkStore } from "@quatilo/work-queue";
 import type { Sql } from "postgres";
-import type { CodeHostControl } from "../../src/testing/code-host.fake.ts";
+import {
+  type CodeHostControl,
+  pullUrl,
+} from "../../src/testing/code-host.fake.ts";
 
 /** Git with no machine configuration, hooks or prompts. */
 export function git(cwd: string, ...args: string[]): string {
@@ -95,6 +98,14 @@ export function mergeOnHost(bare: string, branch: string): string {
 
 export type Service = Readonly<{ id: string; url: string; bare: string }>;
 
+/** A pull request the player opened or moved, as the Runner reports it with `run.pull-request-ready`. */
+type ReadyPull = Readonly<{
+  service: string;
+  number: number;
+  url: string;
+  opened: boolean;
+}>;
+
 export type Claimed = Readonly<{
   id: string;
   attempt: number;
@@ -149,8 +160,9 @@ export function runnerPlayer(
     });
   }
 
-  /** Prepares, edits, commits and pushes each service, and opens or moves its pull request. */
-  function code(claimed: Claimed, edits: Play["edits"]): void {
+  /** Prepares, edits, commits and pushes each service, and opens or moves its pull request; returns them. */
+  function code(claimed: Claimed, edits: Play["edits"]): ReadyPull[] {
+    const ready: ReadyPull[] = [];
     const { branch, prepare } = claimed.payload.code;
     for (const s of services) {
       const dir = mkdtempSync(join(tmpdir(), `${s.id}-run-`));
@@ -200,20 +212,35 @@ export function runnerPlayer(
           (p) =>
             p.repository === s.url && p.branch === branch && p.state === "open",
         );
-      if (open === undefined)
-        control.open(s.url, { branch, base: "main", head });
-      else
+      if (open === undefined) {
+        const number = control.open(s.url, { branch, base: "main", head });
+        ready.push({
+          service: s.id,
+          number,
+          url: pullUrl(s.url, number),
+          opened: true,
+        });
+      } else {
         control.patch(s.url, open.number, {
           head,
           mergeable: true,
           behind: false,
         });
+        ready.push({
+          service: s.id,
+          number: open.number,
+          url: pullUrl(s.url, open.number),
+          opened: false,
+        });
+      }
     }
+    return ready;
   }
 
   async function finish(
     claimed: Claimed,
     output: Readonly<Record<string, string>>,
+    ready: readonly ReadyPull[] = [],
   ) {
     const files = await Promise.all(
       Object.entries(output).map(async ([path, text]) => {
@@ -244,6 +271,17 @@ export function runnerPlayer(
       });
       if (done.kind !== "finished") throw new Error(`finish ${done.kind}`);
       const recorded = await writeFacts(facts, tx, [
+        ...ready.map((pull) => ({
+          id: crypto.randomUUID(),
+          type: "run.pull-request-ready",
+          version: 1,
+          time: new Date().toISOString(),
+          producer: "runner",
+          actor: { kind: "component", id: "runner/runner-player" },
+          flowRun: claimed.flowRun,
+          causedBy: claimed.id,
+          payload: { runId: claimed.id, attempt: claimed.attempt, ...pull },
+        })),
         {
           id: crypto.randomUUID(),
           type: "run.attempt-ended",
@@ -273,19 +311,24 @@ export function runnerPlayer(
   /** Runs one claimed session as `play` scripts it; false when no item waits. */
   async function playOnce(
     play: (claimed: Claimed) => Play | RoundPlay,
+    reportPullRequests = false,
   ): Promise<Claimed | null> {
     const claimed = await claim();
     if (claimed === null) return null;
     const scripted = play(claimed);
     if ("files" in scripted) await finish(claimed, scripted.files);
     else {
-      code(claimed, scripted.edits);
-      await finish(claimed, {
-        "outcome.json":
-          typeof scripted.outcome === "string"
-            ? scripted.outcome
-            : JSON.stringify(scripted.outcome),
-      });
+      const ready = code(claimed, scripted.edits);
+      await finish(
+        claimed,
+        {
+          "outcome.json":
+            typeof scripted.outcome === "string"
+              ? scripted.outcome
+              : JSON.stringify(scripted.outcome),
+        },
+        reportPullRequests ? ready : [],
+      );
     }
     return claimed;
   }

@@ -51,6 +51,7 @@ const productionFiles = [
   "launch.protection-checked.v1.json",
   "launch.started.v1.json",
   "pull-request.branch-updated.v1.json",
+  "pull-request.closed-outside.v1.json",
   "pull-request.closed.v1.json",
   "pull-request.merged.v1.json",
   "round.failed.v1.json",
