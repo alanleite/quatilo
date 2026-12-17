@@ -464,17 +464,11 @@ export function createGitHubCodeHost(
         return { unreachable: "GitHub answered 200 with an unexpected body" };
       if (p.state === "open") return { state: "open" };
       if (p.merged === true) {
-        const commit =
-          typeof p.merge_commit_sha === "string" && p.merge_commit_sha !== ""
-            ? p.merge_commit_sha
-            : typeof p.head?.sha === "string" && p.head.sha !== ""
-              ? p.head.sha
-              : null;
-        if (commit === null)
+        if (typeof p.merge_commit_sha !== "string" || p.merge_commit_sha === "")
           return { unreachable: "GitHub answered a merge without its commit" };
         return {
           state: "merged",
-          commit,
+          commit: p.merge_commit_sha,
           by: loginOf(p.merged_by),
           at: timeOf(p.merged_at),
         };
