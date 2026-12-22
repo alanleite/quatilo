@@ -47,7 +47,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@types/bun": "1.4.5",
     "js-yaml": "^5.5.1",
-    "markdownlint-cli2": "^0.24.2",
+    "markdownlint-cli2": "^0.25.0",
     "mermaid": "^11.0.0",
     "parse5": "^8.1.1",
     "postgres": "4.2.0",
