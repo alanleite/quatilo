@@ -9,7 +9,7 @@
     "@quatilo/fact-log": "workspace:*",
     "@quatilo/github-auth": "workspace:*",
     "@quatilo/work-queue": "workspace:*",
-    "js-yaml": "5.5.1",
+    "js-yaml": "5.6.1",
     "postgres": "4.2.0",
     "zod": "4.6.7"
   },
