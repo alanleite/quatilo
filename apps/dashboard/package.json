@@ -9,7 +9,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
-    "postgres": "4.2.0"
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "@quatilo/contracts": "workspace:*",
