@@ -85,7 +85,7 @@ jobs:
             bun scripts/release-build.ts "$PLATFORM" bundle ${runtime[@]+"${runtime[@]}"}
           bun scripts/release-manifest.ts "$PLATFORM" bundle "$GITHUB_SHA" "$timestamp" "$QUATILO_RELEASE_VERSION"
           bun scripts/release-archive.ts bundle bundle/manifest.json "quatilo-$PLATFORM.tar.gz"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.platform }}
           path: |
@@ -216,7 +216,7 @@ jobs:
           bun run --cwd previous/source/apps/runner runner:image
           bun run runner:image
           bun apps/cli/test/integration/release-upgrade-proof.ts previous/bundle "$PREVIOUS_COMMIT" artifacts/linux-x64 "$GITHUB_SHA" previous/source/examples/workspace
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: |
